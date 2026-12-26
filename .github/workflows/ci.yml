@@ -1,0 +1,105 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.import/**'
+      - '.github/release/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
+      - 'brand/**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: android core + APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Core tests
+        working-directory: android
+        run: ./gradlew :core:test --console=plain
+      - name: Link CLI fat jar
+        working-directory: android
+        run: ./gradlew :cli:fatJar --console=plain
+      - name: Make a debug keystore for signing the release APK
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+            -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --console=plain
+      - name: Check the APK is signed and readable
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/aapt2" dump badging android/app/build/outputs/apk/release/app-release.apk | head -8
+          "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | head -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+  windows:
+    name: windows core tests + app + installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Core tests
+        run: dotnet test windows/tests/Swavo.Core.Tests/Swavo.Core.Tests.csproj -c Release
+      - name: Link CLI
+        run: dotnet build windows/src/Swavo.Cli/Swavo.Cli.csproj -c Release
+      - name: Publish the WPF app (self-contained, single file)
+        run: dotnet publish windows/src/Swavo.App/Swavo.App.csproj -c Release -r win-x64 --self-contained -o dist/win
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 installer\swavo.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item dist\SWAVO-Setup-1.0.0.exe | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-installer
+          path: dist/SWAVO-Setup-1.0.0.exe
+          if-no-files-found: error
+
+  interop:
+    name: kotlin phone <-> dotnet pc interop
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the JVM phone CLI
+        working-directory: android
+        run: ./gradlew :cli:fatJar --console=plain
+      - name: Build the .NET PC CLI
+        run: dotnet build windows/src/Swavo.Cli/Swavo.Cli.csproj -c Release
+      - name: Run the cross-language suite
+        env:
+          JAVA: java
+          DOTNET: dotnet
+        run: python3 tests/interop/interop_test.py
