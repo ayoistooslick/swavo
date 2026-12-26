@@ -1,1 +1,0 @@
-bundle: SWAVO core, CLIs, tests (see url.txt and sha256.txt)
