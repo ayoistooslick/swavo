@@ -1,0 +1,839 @@
+package app.swavo.android
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import app.swavo.core.GoogleAccount
+import app.swavo.core.ItemStatus
+import app.swavo.core.MoveCategory
+import app.swavo.core.NearbyDevice
+import app.swavo.core.NodeListener
+import app.swavo.core.PairingSession
+import app.swavo.core.PeerRecord
+import app.swavo.core.SwavoNode
+import app.swavo.core.TransferRecord
+import app.swavo.core.TransferSource
+import app.swavo.core.TransferStatus
+import app.swavo.core.VERSION_NAME
+import java.util.concurrent.Executors
+
+class MainActivity : Activity(), NodeListener {
+    private lateinit var node: SwavoNode
+    private val main = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+
+    private lateinit var content: FrameLayout
+    private lateinit var statusLabel: TextView
+    private val tabs = LinkedHashMap<String, TextView>()
+    private var tab = "home"
+
+    private var nearby: List<NearbyDevice> = emptyList()
+    private var pairing: PairingSession? = null
+    private var moveCats: List<MoveCategory>? = null
+    private var pcAccounts: List<GoogleAccount> = emptyList()
+    private var pcAccountsFrom: String? = null
+    private var clipDraft = ""
+    private var clipboard: ClipboardManager? = null
+    private var clipListening = false
+    private var suppressClip = false
+    private var lastLocalClip: String? = null
+    private var pendingShareAccounts = false
+    private var active = false
+
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
+        if (suppressClip) {
+            suppressClip = false
+            return@OnPrimaryClipChangedListener
+        }
+        val text = primaryClipText()
+        if (!text.isNullOrEmpty() && text != lastLocalClip && node.settings.clipboardEnabled) {
+            lastLocalClip = text
+            io.execute { node.sendClipboard(text) }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        node = Swavo.node(this)
+        clipboard = getSystemService(ClipboardManager::class.java)
+        setContentView(buildRoot())
+        SwavoService.start(this)
+        askPermissions()
+        handleShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShare(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        active = true
+        Hub.ui = this
+        render()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        startClipListening()
+        render()
+    }
+
+    override fun onPause() {
+        stopClipListening()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        active = false
+        if (Hub.ui === this) Hub.ui = null
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        io.shutdown()
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    private fun buildRoot(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(PAPER)
+            fitsSystemWindows = true
+            setPadding(0, dp(10), 0, 0)
+        }
+        val header = hrow().apply { setPadding(dp(20), dp(6), dp(20), dp(6)) }
+        header.addView(ImageView(this).apply {
+            setImageResource(R.drawable.swavo_wordmark)
+            adjustViewBounds = true
+            layoutParams = LinearLayout.LayoutParams(dp(128), dp(40))
+        })
+        header.addView(gapH())
+        statusLabel = label("…", 12f, MUTED).apply { gravity = Gravity.END }
+        header.addView(statusLabel)
+        root.addView(header)
+
+        val tabRow = hrow().apply {
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val names = listOf("home" to "home", "move" to "move", "send" to "send", "you" to "you")
+        for ((id, text) in names) {
+            val t = label(text, 14f, MUTED, bold = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(9), dp(8), dp(9))
+                setOnClickListener { select(id) }
+            }
+            t.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(3); marginEnd = dp(3)
+            }
+            tabs[id] = t
+            tabRow.addView(t)
+        }
+        root.addView(tabRow)
+
+        content = FrameLayout(this)
+        root.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0).apply { weight = 1f })
+        return root
+    }
+
+    private fun select(id: String) {
+        tab = id
+        for ((k, v) in tabs) {
+            v.setTextColor(if (k == id) PAPER else MUTED)
+            v.background = if (k == id) pill(INK, 999) else null
+        }
+        if (id == "move") loadMoveCategories()
+        if (id == "send" || id == "you") loadPcAccounts()
+        render()
+    }
+
+    private fun render() {
+        if (!active) return
+        statusLabel.text = when {
+            node.peers.isEmpty() -> "not paired yet"
+            node.peers.any { node.isConnected(it.deviceId) } -> "connected"
+            else -> "nobody's connected rn."
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(PAPER) }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(28))
+        }
+        when (tab) {
+            "home" -> renderHome(col)
+            "move" -> renderMove(col)
+            "send" -> renderSend(col)
+            else -> renderYou(col)
+        }
+        scroll.addView(col)
+        content.removeAllViews()
+        content.addView(scroll)
+    }
+
+    private fun refresh() = main.post { render() }
+
+    private fun firstConnected(): PeerRecord? = node.peers.firstOrNull { node.isConnected(it.deviceId) }
+
+    private fun section(text: String): TextView = label(text, 12.5f, MUTED, bold = true).apply {
+        setPadding(0, dp(6), 0, dp(8))
+    }
+
+    // ------------------------------------------------------------------ home
+
+    private fun renderHome(c: LinearLayout) {
+        val peers = node.peers.toList()
+        if (peers.isEmpty()) {
+            c.addView(headline("let's get these two talking."))
+            c.addView(gapV(8))
+            c.addView(label("same wi-fi. swavo open on both. that's the whole setup.", 15f, MUTED))
+            c.addView(gapV(18))
+        }
+        val session = pairing
+        val pairCard = card()
+        if (session != null && !session.expired()) {
+            pairCard.addView(label("type this on the other device", 13f, MUTED, bold = true))
+            pairCard.addView(gapV(6))
+            pairCard.addView(label(session.code.chunked(3).joinToString(" "), 42f, INK, bold = true, mono = true))
+            pairCard.addView(label("it stops working in two minutes.", 13f, MUTED))
+            pairCard.addView(gapV(12))
+            pairCard.addView(btn("cancel") { io.execute { node.cancelPairing() } })
+        } else {
+            pairCard.addView(label("got a pc that needs this phone's stuff?", 15.5f, INK, bold = true))
+            pairCard.addView(gapV(6))
+            pairCard.addView(label("show a code here, type it in on the pc.", 13.5f, MUTED))
+            pairCard.addView(gapV(12))
+            pairCard.addView(btn("show a pairing code", true) {
+                io.execute { runCatching { node.startPairing() } }
+            })
+        }
+        c.addView(pairCard)
+
+        val joinable = nearby.filter { !it.paired && it.pairingSession != null }
+        if (peers.isEmpty() || joinable.isNotEmpty() || nearby.isNotEmpty()) {
+            c.addView(section("in range"))
+            if (nearby.isEmpty()) {
+                c.addView(label("nobody's in range yet. give it a few seconds. same wi-fi helps.", 14f, MUTED))
+            }
+            for (d in nearby) {
+                val row = card()
+                val h = hrow()
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                col.addView(label(d.device.name, 16f, INK, bold = true))
+                col.addView(label("${d.device.platform} · ${d.address}" + (if (d.paired) " · paired" else ""), 12.5f, MUTED))
+                h.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                if (d.pairingSession != null && !d.paired) {
+                    h.addView(btn("join") { promptJoin(d) })
+                }
+                row.addView(h)
+                c.addView(row)
+            }
+        }
+
+        if (peers.isNotEmpty()) {
+            c.addView(section("paired"))
+            for (p in peers) {
+                val connected = node.isConnected(p.deviceId)
+                val card = card()
+                val h = hrow()
+                val dot = View(this).apply { background = pill(if (connected) ORANGE else PAPER, 999, if (connected) 0 else HAIR) }
+                h.addView(dot, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(10) })
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                col.addView(label(p.name, 16.5f, INK, bold = true))
+                col.addView(label(if (connected) "connected · ${p.platform}" else "offline — comes back when it can · seen ${agoLabel(p.lastSeen)}", 12.5f, MUTED))
+                h.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                card.addView(h)
+                card.addView(gapV(8))
+                card.addView(label("key ${p.fingerprint.take(20)}…", 11.5f, MUTED, mono = true))
+                card.addView(gapV(12))
+                val row = hrow()
+                if (!connected) {
+                    row.addView(btn("try now") { io.execute { node.connectPeer(p.deviceId) } })
+                    row.addView(gapH())
+                }
+                row.addView(btn("forget this device") {
+                    io.execute {
+                        node.revokePeer(p.deviceId)
+                        refresh()
+                    }
+                })
+                card.addView(row)
+                c.addView(card)
+            }
+        }
+    }
+
+    private fun promptJoin(d: NearbyDevice) {
+        val sessionId = d.pairingSession ?: return
+        val input = input("6-digit code", numeric = true, mono = true).apply {
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("code on ${d.device.name}")
+            .setView(LinearLayout(this).apply {
+                setPadding(dp(20), dp(8), dp(20), 0)
+                addView(input)
+            })
+            .setPositiveButton("join") { _, _ ->
+                val code = input.text.toString().trim()
+                io.execute {
+                    val peer = node.joinPairing(d.address, d.port, sessionId, code)
+                    if (peer == null) {
+                        main.post { toast("that code didn't match.") }
+                    } else {
+                        main.post { toast("paired with ${peer.name}.") }
+                    }
+                    refresh()
+                }
+            }
+            .setNegativeButton("never mind", null)
+            .show()
+    }
+
+    // ------------------------------------------------------------------ move
+
+    private fun loadMoveCategories() {
+        io.execute {
+            val cats = runCatching { node.move?.categories() ?: emptyList() }.getOrDefault(emptyList())
+            moveCats = cats
+            refresh()
+        }
+    }
+
+    private fun renderMove(c: LinearLayout) {
+        c.addView(headline("swavo move"))
+        c.addView(gapV(8))
+        c.addView(label("what's on this phone, ready to come with you. your pc picks from this list — nothing leaves until you choose it there.", 14.5f, MUTED))
+        c.addView(gapV(16))
+        val peer = firstConnected()
+        if (peer == null) {
+            val note = card()
+            note.addView(label("nobody's connected rn.", 15.5f, INK, bold = true))
+            note.addView(gapV(4))
+            note.addView(label("open swavo on your pc and connect, then the move screen on the pc wakes up with these lists.", 13.5f, MUTED))
+            c.addView(note)
+        } else {
+            c.addView(label("${peer.name} is connected and can see this list now.", 13.5f, ORANGE, bold = true))
+            c.addView(gapV(12))
+        }
+        val cats = moveCats
+        if (cats == null) {
+            c.addView(label("counting things…", 14f, MUTED))
+            return
+        }
+        for (cat in cats) {
+            val row = card()
+            val h = hrow()
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(label(cat.title, 16f, INK, bold = true))
+            col.addView(label(if (cat.count == 0) "nothing here yet" else "${cat.count} ${if (cat.count == 1) "file" else "files"} · ${bytesLabel(cat.bytes)}", 13f, MUTED))
+            h.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(h)
+            c.addView(row)
+        }
+        c.addView(gapV(6))
+        c.addView(btn("recount") { loadMoveCategories() })
+        c.addView(gapV(10))
+        c.addView(label("tip: photos, videos and contacts need their permissions granted before they show up here.", 12.5f, MUTED))
+    }
+
+    // ------------------------------------------------------------------ send
+
+    private fun renderSend(c: LinearLayout) {
+        c.addView(headline("send"))
+        c.addView(gapV(8))
+        val peer = firstConnected()
+        if (peer == null) {
+            val note = card()
+            note.addView(label("nobody's connected rn.", 15.5f, INK, bold = true))
+            note.addView(gapV(4))
+            note.addView(label("pair a pc on the home tab, or wait for it to come back. then everything here starts working.", 13.5f, MUTED))
+            c.addView(note)
+        } else {
+            c.addView(label("sending to ${peer.name}.", 13.5f, ORANGE, bold = true))
+        }
+        c.addView(gapV(12))
+
+        val files = card()
+        files.addView(label("what's coming with you?", 16f, INK, bold = true))
+        files.addView(gapV(4))
+        files.addView(label("pick anything the phone can read. it streams straight over, even big ones.", 13f, MUTED))
+        files.addView(gapV(12))
+        files.addView(btn("pick files", true) { pickFiles() })
+        c.addView(files)
+
+        val clip = card()
+        clip.addView(label("shared clipboard", 16f, INK, bold = true))
+        clip.addView(gapV(6))
+        clip.addView(toggle("sync the clipboard", "text only. passwords and one-time codes never leave the device. android only lets swavo read the clipboard while this screen is open.", node.settings.clipboardEnabled) { v ->
+            io.execute { node.updateSettings { it.clipboardEnabled = v } }
+            if (v) startClipListening() else stopClipListening()
+            refresh()
+        })
+        clip.addView(gapV(10))
+        val row = hrow()
+        val edit = input("type or paste something", clipDraft)
+        edit.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { clipDraft = s?.toString() ?: "" }
+        })
+        row.addView(edit, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        row.addView(btn("send") {
+            val text = clipDraft.trim()
+            if (text.isEmpty()) { toast("nothing to send."); return@btn }
+            io.execute {
+                val ok = node.sendClipboard(text)
+                main.post {
+                    if (ok) {
+                        clipDraft = ""
+                        toast("clipboard sent.")
+                        render()
+                    } else {
+                        toast(if (!node.settings.clipboardEnabled) "turn sync on first." else if (firstConnected() == null) "nobody to send it to." else "that looks like a secret — kept it on this phone.")
+                    }
+                }
+            }
+        })
+        clip.addView(row)
+        c.addView(clip)
+
+        c.addView(section("history"))
+        val list = node.transfers.sortedByDescending { it.createdAt }.take(30)
+        if (list.isEmpty()) {
+            c.addView(label("nothing has moved yet. your transfers will show up here.", 14f, MUTED))
+        }
+        for (t in list) c.addView(transferCard(t))
+    }
+
+    private fun transferCard(t: TransferRecord): View {
+        val card = card()
+        val head = hrow()
+        val dir = if (t.direction == "out") "to ${t.peerName}" else "from ${t.peerName}"
+        head.addView(label("${t.kind} · $dir", 12.5f, MUTED, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(label(statusWord(t), 12.5f, if (t.status == TransferStatus.FAILED) ORANGE else MUTED, bold = true))
+        card.addView(head)
+        card.addView(gapV(6))
+        val names = t.items.take(2).joinToString(", ") { it.name } + if (t.items.size > 2) " +${t.items.size - 2} more" else ""
+        card.addView(label(names.ifBlank { "no items" }, 15f, INK, bold = true))
+        if (t.totalBytes > 0) {
+            card.addView(gapV(4))
+            val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 1000
+                progress = ((t.transferredBytes.toDouble() / t.totalBytes) * 1000).toInt().coerceIn(0, 1000)
+                progressTintList = android.content.res.ColorStateList.valueOf(ORANGE)
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(HAIR)
+            }
+            card.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)))
+            card.addView(gapV(6))
+            card.addView(label("${bytesLabel(t.transferredBytes)} of ${bytesLabel(t.totalBytes)}${if (t.failedCount > 0) " · ${t.failedCount} didn't make it" else ""}", 12.5f, MUTED))
+        }
+        if (t.error.isNotBlank()) {
+            card.addView(gapV(4))
+            card.addView(label(t.error, 12.5f, ORANGE))
+        }
+        val canCancel = t.status == TransferStatus.ACTIVE || t.status == TransferStatus.QUEUED || t.status == TransferStatus.PAUSED
+        val canRetry = t.status == TransferStatus.FAILED || t.status == TransferStatus.CANCELLED || t.status == TransferStatus.PARTIAL || (t.status == TransferStatus.DONE && t.failedCount > 0)
+        if (canCancel || canRetry) {
+            card.addView(gapV(10))
+            val row = hrow()
+            if (canCancel) row.addView(btn("cancel") { io.execute { node.cancelTransfer(t.id); refresh() } })
+            if (canCancel && canRetry) row.addView(gapH())
+            if (canRetry) row.addView(btn("retry") { io.execute { node.retryTransfer(t.id); refresh() } })
+            card.addView(row)
+        }
+        return card
+    }
+
+    private fun statusWord(t: TransferRecord): String = when (t.status) {
+        TransferStatus.DONE -> "all yours."
+        TransferStatus.ACTIVE -> "moving"
+        TransferStatus.QUEUED -> "waiting"
+        TransferStatus.PAUSED -> "paused"
+        TransferStatus.FAILED -> "didn't land"
+        TransferStatus.CANCELLED -> "cancelled"
+        TransferStatus.PARTIAL -> "partly there"
+        else -> t.status
+    }
+
+    private fun pickFiles() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(i, REQ_PICK)
+    }
+
+    @Deprecated("Activity result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PICK || resultCode != RESULT_OK || data == null) return
+        val uris = ArrayList<Uri>()
+        val clip = data.clipData
+        if (clip != null) {
+            for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it) }
+        } else {
+            data.data?.let { uris.add(it) }
+        }
+        if (uris.isEmpty()) return
+        val sources = ArrayList<TransferSource>()
+        for (u in uris) {
+            try {
+                contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+            contentSource(this, u.toString())?.let { sources.add(it) }
+        }
+        if (sources.isEmpty()) { toast("couldn't read those."); return }
+        io.execute {
+            val peer = firstConnected()
+            if (peer == null) {
+                main.post { toast("pair a pc first — nothing to send to yet.") }
+                return@execute
+            }
+            node.queueTransfer(peer.deviceId, "share", sources)
+            main.post { toast("heading to ${peer.name}.") }
+            refresh()
+        }
+    }
+
+    // ------------------------------------------------------------------ you
+
+    private fun loadPcAccounts() {
+        val peer = firstConnected() ?: run { pcAccounts = emptyList(); pcAccountsFrom = null; return }
+        io.execute {
+            val list = runCatching { node.googleAccounts(peer.deviceId) ?: emptyList() }.getOrDefault(emptyList())
+            if (list.isNotEmpty() || pcAccountsFrom != peer.deviceId) {
+                pcAccounts = list
+                pcAccountsFrom = if (list.isNotEmpty()) peer.deviceId else null
+            }
+            refresh()
+        }
+    }
+
+    private fun renderYou(c: LinearLayout) {
+        c.addView(headline("you"))
+
+        val nameCard = card()
+        nameCard.addView(label("this device", 12.5f, MUTED, bold = true))
+        nameCard.addView(gapV(8))
+        val nameEdit = input("name your phone", node.settings.deviceName)
+        nameCard.addView(nameEdit)
+        nameCard.addView(gapV(10))
+        nameCard.addView(btn("save name") {
+            val v = nameEdit.text.toString().trim()
+            if (v.isEmpty()) { toast("give it a name first."); return@btn }
+            io.execute {
+                node.updateSettings { it.deviceName = v }
+                main.post { toast("saved.") }
+                refresh()
+            }
+            toast("saved.")
+        })
+        nameCard.addView(gapV(10))
+        nameCard.addView(label("key ${node.identity.fingerprint.take(32)}…", 11.5f, MUTED, mono = true))
+        nameCard.addView(gapV(2))
+        nameCard.addView(label("files from your pc land in swavo's own folder on this phone. originals are never touched.", 12.5f, MUTED))
+        c.addView(nameCard)
+
+        val basics = card()
+        basics.addView(label("the basics", 12.5f, MUTED, bold = true))
+        basics.addView(gapV(10))
+        basics.addView(toggle("take files without asking", "off means swavo asks before anything from your pc is saved.", node.settings.autoAcceptFiles) { v ->
+            io.execute { node.updateSettings { it.autoAcceptFiles = v } }
+        })
+        basics.addView(gapV(14))
+        basics.addView(toggle("take screenshots from my pc automatically", "when a screenshot lands on this phone from the pc, don't ask.", node.settings.screenshotAutoAccept) { v ->
+            io.execute { node.updateSettings { it.screenshotAutoAccept = v } }
+        })
+        basics.addView(gapV(14))
+        basics.addView(toggle("keep clipboard history", "just the last few things, on this phone only.", node.settings.clipboardHistoryEnabled) { v ->
+            io.execute { node.updateSettings { it.clipboardHistoryEnabled = v } }
+        })
+        basics.addView(gapV(14))
+        basics.addView(toggle("share google account names with my pc", "names only. lets your pc show your google accounts (one tap away from real google sign-in). no passwords. no cookies. no tokens. ever.", node.settings.shareGoogleAccounts) { v ->
+            if (v && checkSelfPermission(Manifest.permission.GET_ACCOUNTS) != PackageManager.PERMISSION_GRANTED) {
+                pendingShareAccounts = true
+                requestPermissions(arrayOf(Manifest.permission.GET_ACCOUNTS), REQ_PERMS)
+            } else {
+                io.execute {
+                    node.updateSettings { it.shareGoogleAccounts = v }
+                    refresh()
+                }
+            }
+        })
+        c.addView(basics)
+
+        val google = card()
+        google.addView(label("google continuity", 12.5f, MUTED, bold = true))
+        google.addView(gapV(8))
+        google.addView(label("swavo never copies your google login. your pc opens google's real sign-in with the account name filled in, and google does the rest.", 13.5f, INK))
+        google.addView(gapV(10))
+        if (node.settings.shareGoogleAccounts && checkSelfPermission(Manifest.permission.GET_ACCOUNTS) == PackageManager.PERMISSION_GRANTED) {
+            val mine = runCatching { node.accounts?.googleAccounts() ?: emptyList() }.getOrDefault(emptyList())
+            if (mine.isEmpty()) {
+                google.addView(label("no google accounts on this phone.", 13.5f, MUTED))
+            } else {
+                google.addView(label("on this phone (your pc can see these)", 12.5f, MUTED, bold = true))
+                for (a in mine) google.addView(label("· ${a.email}", 15f, INK, bold = true).apply { setPadding(0, dp(4), 0, 0) })
+            }
+        } else {
+            google.addView(label("turn on account sharing above to let your pc list the google accounts on this phone.", 13.5f, MUTED))
+        }
+        google.addView(gapV(12))
+        if (pcAccounts.isNotEmpty() && pcAccountsFrom != null) {
+            google.addView(label("on your pc", 12.5f, MUTED, bold = true))
+            for (a in pcAccounts) google.addView(label("· ${a.email}", 15f, INK, bold = true).apply { setPadding(0, dp(4), 0, 0) })
+            google.addView(gapV(4))
+            google.addView(label("open swavo on your pc and hit 'open google sign-in' there. google asks you for the password, not swavo.", 12.5f, MUTED))
+        } else if (firstConnected() != null) {
+            google.addView(label("your pc hasn't shared any account names. it can, on its end.", 13f, MUTED))
+        }
+        google.addView(gapV(12))
+        google.addView(label("what's legal to automate here is automated; the rest is real google sign-in on the pc. see docs/google-continuity.md. ", 11.5f, MUTED))
+        c.addView(google)
+
+        val bg = card()
+        bg.addView(label("keep it awake", 12.5f, MUTED, bold = true))
+        bg.addView(gapV(6))
+        bg.addView(label("android likes to nap apps. if transfers stall while swavo is in the background, let swavo ignore battery optimisation.", 13.5f, INK))
+        bg.addView(gapV(10))
+        bg.addView(btn("battery settings") { openBatterySettings() })
+        c.addView(bg)
+
+        c.addView(label("swavo $VERSION_NAME · android · no account, no cloud, nothing to sign up for.", 12.5f, MUTED).apply { setPadding(0, dp(4), 0, 0) })
+    }
+
+    private fun openBatterySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+                toast("no battery settings screen on this phone.")
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ clipboard
+
+    private fun primaryClipText(): String? {
+        val cm = clipboard ?: return null
+        val clip = cm.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
+        val item = clip.getItemAt(0)
+        return item.coerceToText(this)?.toString()
+    }
+
+    private fun startClipListening() {
+        if (clipListening || !node.settings.clipboardEnabled) return
+        val cm = clipboard ?: return
+        cm.addPrimaryClipChangedListener(clipListener)
+        clipListening = true
+    }
+
+    private fun stopClipListening() {
+        if (!clipListening) return
+        clipboard?.removePrimaryClipChangedListener(clipListener)
+        clipListening = false
+    }
+
+    // ------------------------------------------------------------------ share intent
+
+    private fun handleShare(intent: Intent?) {
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                val type = intent.type ?: ""
+                val stream = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                if (stream != null) {
+                    queueShared(listOf(stream), type)
+                } else if (type.startsWith("text/")) {
+                    val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    if (!text.isNullOrBlank()) {
+                        sharingText(text)
+                    }
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val list = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+                if (!list.isNullOrEmpty()) queueShared(list, intent.type ?: "")
+            }
+        }
+    }
+
+    private fun sharingText(text: String) {
+        io.execute {
+            val peer = firstConnected()
+            if (peer == null) {
+                main.post { toast("pair a pc first — nothing to share with yet.") }
+                return@execute
+            }
+            val ok = node.sendClipboard(text)
+            main.post { toast(if (ok) "text sent to ${peer.name}." else "couldn't send that text.") }
+        }
+    }
+
+    private fun queueShared(uris: List<Uri>, type: String) {
+        val sources = uris.mapNotNull { contentSource(this, it.toString()) }
+        if (sources.isEmpty()) { toast("couldn't read what you shared."); return }
+        io.execute {
+            val peer = firstConnected()
+            if (peer == null) {
+                main.post { toast("pair a pc first — nothing to share with yet.") }
+                return@execute
+            }
+            node.queueTransfer(peer.deviceId, "share", sources)
+            main.post {
+                toast("heading to ${peer.name}.")
+                select("send")
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ permissions
+
+    private fun askPermissions() {
+        val want = ArrayList<String>()
+        if (Build.VERSION.SDK_INT >= 33) {
+            want.add(Manifest.permission.POST_NOTIFICATIONS)
+            want.add(Manifest.permission.READ_MEDIA_IMAGES)
+            want.add(Manifest.permission.READ_MEDIA_VIDEO)
+            want.add(Manifest.permission.READ_MEDIA_AUDIO)
+        } else {
+            want.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        want.add(Manifest.permission.READ_CONTACTS)
+        val missing = want.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), REQ_PERMS)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_PERMS) return
+        val granted = HashMap<String, Boolean>()
+        for (i in permissions.indices) granted[permissions[i]] = i < grantResults.size && grantResults[i] == PackageManager.PERMISSION_GRANTED
+        if (pendingShareAccounts) {
+            pendingShareAccounts = false
+            if (granted[Manifest.permission.GET_ACCOUNTS] == true) {
+                io.execute {
+                    node.updateSettings { it.shareGoogleAccounts = true }
+                    refresh()
+                }
+            } else {
+                toast("without that permission swavo can't list account names. everything else still works.")
+            }
+        }
+        SwavoService.rewatch(this)
+        loadMoveCategories()
+        loadPcAccounts()
+        refresh()
+    }
+
+    // ------------------------------------------------------------------ core listener
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    override fun onNearby(devices: List<NearbyDevice>) {
+        nearby = devices
+        if (tab == "home") refresh()
+    }
+
+    override fun onPeersChanged(peers: List<PeerRecord>) {
+        if (tab == "home") refresh()
+    }
+
+    override fun onPairingSession(session: PairingSession?) {
+        pairing = session
+        if (tab == "home") refresh()
+    }
+
+    override fun onPairingAnnounce(device: app.swavo.core.DeviceInfo, address: String, port: Int, sessionId: String) {
+        if (tab == "home") refresh()
+    }
+
+    override fun onPairingResult(ok: Boolean, peer: PeerRecord?, error: String) {
+        main.post {
+            toast(if (ok && peer != null) "paired with ${peer.name}." else "pairing didn't go through. ${if (error.isNotBlank()) error else "try a fresh code."}")
+            refresh()
+        }
+    }
+
+    override fun onPaired(peer: PeerRecord) {
+        pairing = null
+        refresh()
+    }
+
+    override fun onConnection(peer: PeerRecord, connected: Boolean) {
+        if (tab == "home" || tab == "move" || tab == "send" || tab == "you") refresh()
+    }
+
+    override fun onTransfer(transfer: TransferRecord) {
+        if (tab == "send") refresh()
+        if (transfer.status == TransferStatus.DONE && transfer.direction == "in") {
+            main.post { toast("all yours. ${transfer.peerName} sent ${transfer.items.size} ${if (transfer.items.size == 1) "item" else "items"}.") }
+        }
+    }
+
+    override fun onOffer(transfer: TransferRecord) {
+        main.post {
+            if (!active) return@post
+            val names = transfer.items.joinToString(", ") { it.name }.take(120)
+            AlertDialog.Builder(this)
+                .setTitle("coming your way")
+                .setMessage("${transfer.peerName} wants to send: $names")
+                .setPositiveButton("take it") { _, _ -> io.execute { node.respondToOffer(transfer.id, true) } }
+                .setNegativeButton("no thanks") { _, _ -> io.execute { node.respondToOffer(transfer.id, false) } }
+                .show()
+        }
+    }
+
+    override fun onClipboard(entry: app.swavo.core.ClipEntry, incoming: Boolean) {
+        if (incoming && node.settings.clipboardEnabled) {
+            main.post {
+                try {
+                    suppressClip = true
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("swavo", entry.text))
+                    toast("clipboard from ${entry.from}.")
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (tab == "send") refresh()
+    }
+
+    override fun onScreenshot(peerId: String, notice: app.swavo.core.ScreenshotNotice) {
+        // nothing on this side yet; screenshots flow phone -> pc
+    }
+
+    companion object {
+        private const val REQ_PICK = 41
+        private const val REQ_PERMS = 42
+    }
+}

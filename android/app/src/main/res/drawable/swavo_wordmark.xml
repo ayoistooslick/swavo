@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SWAVO wordmark: signature SW stroke + drawn "avo" + orange full stop. Source: brand/swavo-wordmark-light.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="50dp"
+    android:viewportWidth="640"
+    android:viewportHeight="200">
+    <path
+        android:pathData="M164,52 C136,34 82,40 74,74 C68,102 138,96 148,124 C156,148 112,164 72,154 C110,172 166,166 196,140 C206,130 212,100 214,58 C222,92 228,126 234,152 C240,128 248,100 254,82 C260,100 266,128 272,150 C280,120 288,84 294,52 C304,62 316,66 332,62"
+        android:strokeColor="@color/ink"
+        android:strokeWidth="20"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M370,124 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z M430,94 L430,154"
+        android:strokeColor="@color/ink"
+        android:strokeWidth="18"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M452,94 L476,154 L500,94"
+        android:strokeColor="@color/ink"
+        android:strokeWidth="18"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M528,124 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z"
+        android:strokeColor="@color/ink"
+        android:strokeWidth="18"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M596,148 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z"
+        android:fillColor="@color/orange" />
+</vector>

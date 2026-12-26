@@ -1,0 +1,36 @@
+<Window x:Class="Swavo.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SWAVO" Height="780" Width="1000" MinHeight="560" MinWidth="820"
+        Background="{StaticResource Paper}" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
+        Icon="Assets/swavo.ico" WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="24,16,24,4" LastChildFill="True">
+            <TextBlock x:Name="StatusText" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12" />
+            <Image Source="Assets/wordmark.png" Height="34" HorizontalAlignment="Left" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="18,8,18,8">
+            <RadioButton x:Name="TabHome" Style="{StaticResource Tab}" Content="home" IsChecked="True" Checked="OnTabChecked" />
+            <RadioButton x:Name="TabMove" Style="{StaticResource Tab}" Content="move" Checked="OnTabChecked" />
+            <RadioButton x:Name="TabSend" Style="{StaticResource Tab}" Content="send" Checked="OnTabChecked" />
+            <RadioButton x:Name="TabGallery" Style="{StaticResource Tab}" Content="gallery" Checked="OnTabChecked" />
+            <RadioButton x:Name="TabYou" Style="{StaticResource Tab}" Content="you" Checked="OnTabChecked" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="PageHost" Margin="24,8,24,28" />
+        </ScrollViewer>
+
+        <Border Grid.Row="3" Background="{StaticResource Ink}" Padding="24,8">
+            <TextBlock x:Name="FootText" Foreground="#B9B2A6" FontSize="11.5" />
+        </Border>
+    </Grid>
+</Window>

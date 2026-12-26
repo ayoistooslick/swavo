@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: paper SW monogram with orange full stop. Source: brand/swavo-app-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:scaleX="0.8"
+        android:scaleY="0.8"
+        android:pivotX="256"
+        android:pivotY="256">
+        <path
+            android:pathData="M164,52 C136,34 82,40 74,74 C68,102 138,96 148,124 C156,148 112,164 72,154 C110,172 166,166 196,140 C206,130 212,100 214,58 C222,92 228,126 234,152 C240,128 248,100 254,82 C260,100 266,128 272,150 C280,120 288,84 294,52 C304,62 316,66 332,62"
+            android:strokeColor="#F5F0E6"
+            android:strokeWidth="34"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M426,424 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0 Z"
+            android:fillColor="#FF5A28" />
+    </group>
+</vector>
