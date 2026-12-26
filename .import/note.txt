@@ -1,1 +1,1 @@
-bundle 2: android/app, windows app, brand, docs, workflows, installer
+bundle 2: android/app, windows app, brand, docs, installer, tests
