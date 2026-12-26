@@ -1,1 +1,0 @@
-docs fix: README + release notes sizes

@@ -15,7 +15,7 @@ your own network.
 
 ### Android
 
-**[SWAVO-Android-1.0.0.apk](https://github.com/ayoistooslick/swavo/releases/download/v1.0.0/SWAVO-Android-1.0.0.apk)** · 796 KB · Android 8.0+ (API 26) · every CPU architecture (no native code)
+**[SWAVO-Android-1.0.0.apk](https://github.com/ayoistooslick/swavo/releases/download/v1.0.0/SWAVO-Android-1.0.0.apk)** · 790 KB · Android 8.0+ (API 26) · every CPU architecture (no native code)
 
 1. Open the APK on your phone (or download it straight onto the phone).
 2. If Android asks, let your browser or file manager install unknown apps.
