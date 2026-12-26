@@ -1,0 +1,27 @@
+# Gradle / Android
+android/.gradle/
+android/local.properties
+**/build/
+*.iml
+.idea/
+*.keystore
+*.jks
+keystore.properties
+
+# .NET
+**/bin/
+**/obj/
+*.user
+*.suo
+.vs/
+
+# Build output and downloads
+dist/
+out/
+artifacts/
+installer/out/
+
+# Scratch
+*.log
+.DS_Store
+Thumbs.db
