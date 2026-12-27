@@ -11,6 +11,7 @@ on:
       - 'docs/**'
       - 'brand/**'
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -122,6 +123,13 @@ jobs:
           set -o pipefail
           python3 tests/interop/interop_test.py > interop.log 2>&1 || { echo '=== failures ==='; grep -nE "FAIL|Traceback|Error|error:" interop.log | head -80; echo '=== tail ==='; tail -30 interop.log; exit 1; }
           tail -5 interop.log
+      - name: Upload the interop log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interop-log
+          path: interop.log
+          if-no-files-found: ignore
 
   apple:
     name: apple swift core tests + macOS app + DMG
