@@ -46,10 +46,12 @@ jobs:
       - name: Generate the Xcode project and build for the Simulator (always)
         working-directory: apple
         run: |
+          set -o pipefail
           xcodegen generate
-          xcodebuild -project SwavoIOS.xcodeproj -scheme SwavoIOS -configuration Debug \
+          xcodebuild -quiet -project SwavoIOS.xcodeproj -scheme SwavoIOS -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
-            CODE_SIGNING_ALLOWED=NO build
+            CODE_SIGNING_ALLOWED=NO build > ../ios-build.log 2>&1 || { echo '=== errors ==='; grep -nE "error:|BUILD FAILED|fatal" ../ios-build.log | head -80; echo '=== tail ==='; tail -30 ../ios-build.log; exit 1; }
+          tail -5 ../ios-build.log
       - name: Check for Apple Developer credentials
         id: creds
         run: |
