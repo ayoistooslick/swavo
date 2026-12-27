@@ -29,6 +29,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 JAVA = os.environ.get("JAVA") or shutil.which("java") or "java"
@@ -50,6 +51,10 @@ def check(name, cond, detail=""):
     print(("  PASS  " if ok else "  FAIL  ") + name + (("  -- " + str(detail)) if (detail and not ok) else ""), flush=True)
     if not ok:
         failures.append(name)
+
+
+# Kept so each suite labels its own checks without wrapping the previous suite's label.
+_base_check = check
 
 
 def section(title):
@@ -132,8 +137,12 @@ class CliNode:
                 self.events.append(ev)
 
     def cmd(self, text):
-        self.proc.stdin.write(text + "\n")
-        self.proc.stdin.flush()
+        try:
+            self.proc.stdin.write(text + "\n")
+            self.proc.stdin.flush()
+        except (BrokenPipeError, OSError, ValueError) as e:
+            rc = self.proc.poll()
+            raise RuntimeError(f"{self.label}: node process is gone (exit {rc}) when sending {text!r}") from e
 
     def snapshot(self):
         with self.lock:
@@ -279,10 +288,10 @@ PAIR_FACTORIES = {
 def run_suite(label, phone_factory, pc_factory, base, work):
     """Runs the full interop suite for one pair of cores."""
     global check
-    global_check = check
+    base_check = _base_check
 
     def labelled_check(name, cond, detail=""):
-        global_check("[" + label + "] " + name, cond, detail)
+        base_check("[" + label + "] " + name, cond, detail)
 
     check = labelled_check
     section("SUITE " + label)
@@ -690,7 +699,12 @@ def main():
         phone_f, pc_f = PAIR_FACTORIES[pair]
         work = os.path.join(WORK, pair)
         os.makedirs(work, exist_ok=True)
-        run_suite(pair, phone_f, pc_f, base, work)
+        try:
+            run_suite(pair, phone_f, pc_f, base, work)
+        except Exception as e:
+            # One broken pair must not hide the results of the other pairs.
+            check("suite ran to completion", False, repr(e))
+            traceback.print_exc()
         base += 4
 
     passed = sum(1 for _, ok, _ in results if ok)

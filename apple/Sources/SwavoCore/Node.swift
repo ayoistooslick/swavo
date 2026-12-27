@@ -371,6 +371,9 @@ public final class SwavoNode {
 
     public func start() {
         guard setRunning(true) else { return }
+        // A peer can drop a socket at any moment (revoke, cancel, crash). Without this, the
+        // write to the dead socket raises SIGPIPE and kills the whole process on POSIX.
+        signal(SIGPIPE, SIG_IGN)
         do {
             let l = try tls.listen(port: settings.listenPort, certPem: identity.certPem(), keyPem: identity.keyPem())
             listenLock.lock()
@@ -659,7 +662,9 @@ public final class SwavoNode {
 
     private func handleLinkServer(_ conn: TlsConn, _ hello: JObj) {
         let deviceId = jstr(hello, "deviceId")
+        stateLock.lock()
         let snapshot = peers
+        stateLock.unlock()
         let id = identity
         guard let peer = snapshot.first(where: { $0.deviceId == deviceId }),
               SwCrypto.constEqStr(peer.fingerprint, conn.tls.remoteFingerprint) else {

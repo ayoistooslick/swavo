@@ -1,4 +1,5 @@
 import SwiftUI
+import SwavoCore
 
 /// SWAVO brand constants shared by the macOS and iOS apps. Colours match the logo in brand/.
 public enum Brand {
