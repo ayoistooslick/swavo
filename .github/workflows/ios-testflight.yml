@@ -99,7 +99,7 @@ jobs:
           PLIST
           sed -i '' "s/__TEAM_ID__/$APPLE_TEAM_ID/" ExportOptions.plist
           xcodebuild -project SwavoIOS.xcodeproj -scheme SwavoIOS -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$PWD/build/SwavoIOS.xcodeproj" \
+            -destination 'generic/platform=iOS' -archivePath "$PWD/build/SwavoIOS.xcarchive" \
             -allowProvisioningUpdates archive
           xcodebuild -exportArchive -archivePath "$PWD/build/SwavoIOS.xcarchive" \
             -exportOptionsPlist ExportOptions.plist -exportPath "$PWD/build/ipa" \
