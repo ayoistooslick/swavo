@@ -93,9 +93,8 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - uses: gradle/actions/setup-gradle@v4
-      - uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: '6.0.3'
+      - name: Swift version (preinstalled on the Ubuntu runner)
+        run: swift --version
       - name: Install OpenSSL headers for the Swift Linux transport
         run: sudo apt-get update && sudo apt-get install -y libssl-dev
       - name: Build the JVM phone CLI
