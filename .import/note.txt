@@ -1,3 +1,7 @@
-Add Swift protocol core, swavo-node CLI, macOS app, iOS/iPadOS app and share extension
+Fix Apple build errors, CI Swift setup, flaky cancel tests; docs update
 
-Swift core (crypto, DER/X.509, frames, store, sources, node) speaking SWAVO v1 with Kotlin and .NET; Linux OpenSSL transport and Apple Network.framework transport; PKCS#12 identity writer; SwavoUI SwiftUI views; SwavoMac menu bar app; SwavoIOS app with PhotoKit providers and SwavoShare extension; XcodeGen project, plists, entitlements, DMG script; version 1.1.0
+- NetworkTransport: sec_certificate_copy_ref is non-optional on the macOS/iOS SDKs
+- Package.swift: export SwavoUI as a library product for the iOS Xcode project; link SwavoCore in SwavoIOS
+- ci: use the preinstalled Swift on ubuntu-latest instead of swift-actions/setup-swift
+- tests: cancel on the offered transfer so fast loopback no longer races the cancel; better MOVE diagnostics
+- docs: README for five platforms, release notes 1.1.0, Apple guide, installation and troubleshooting
