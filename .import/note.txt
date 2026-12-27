@@ -1,7 +1,1 @@
-Fix Apple build errors, CI Swift setup, flaky cancel tests; docs update
-
-- NetworkTransport: sec_certificate_copy_ref is non-optional on the macOS/iOS SDKs
-- Package.swift: export SwavoUI as a library product for the iOS Xcode project; link SwavoCore in SwavoIOS
-- ci: use the preinstalled Swift on ubuntu-latest instead of swift-actions/setup-swift
-- tests: cancel on the offered transfer so fast loopback no longer races the cancel; better MOVE diagnostics
-- docs: README for five platforms, release notes 1.1.0, Apple guide, installation and troubleshooting
+Update docs for 1.1.0: architecture, protocol, limitations, testing, changelog, install and troubleshooting
