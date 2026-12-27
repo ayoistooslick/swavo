@@ -94,7 +94,13 @@ jobs:
           dotnet-version: '8.0.x'
       - uses: gradle/actions/setup-gradle@v4
       - name: Swift version (preinstalled on the Ubuntu runner)
-        run: swift --version
+        run: |
+          swift --version
+          # make the Swift runtime libraries findable by binaries built here (swavo-node)
+          SWIFT_BIN="$(readlink -f "$(command -v swift)")"
+          SWIFT_LIB="$(dirname "$(dirname "$SWIFT_BIN")")/lib/swift/linux"
+          echo "Swift runtime libs: $SWIFT_LIB"
+          if [ -d "$SWIFT_LIB" ]; then echo "LD_LIBRARY_PATH=$SWIFT_LIB:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"; fi
       - name: Install OpenSSL headers for the Swift Linux transport
         run: sudo apt-get update && sudo apt-get install -y libssl-dev
       - name: Build the JVM phone CLI
@@ -104,12 +110,18 @@ jobs:
         run: dotnet build windows/src/Swavo.Cli/Swavo.Cli.csproj -c Release
       - name: Build the Swift node (OpenSSL transport)
         working-directory: apple
-        run: swift build -c release --product swavo-node
+        run: |
+          set -o pipefail
+          swift build -c release --product swavo-node > ../swift-build.log 2>&1 || { grep -nE "error:|fatal" ../swift-build.log | head -40; echo '--- tail'; tail -30 ../swift-build.log; exit 1; }
+          tail -3 ../swift-build.log
       - name: Run the cross-language suite (kotlin-dotnet, swift-dotnet, kotlin-swift, swift-swift)
         env:
           JAVA: java
           DOTNET: dotnet
-        run: python3 tests/interop/interop_test.py
+        run: |
+          set -o pipefail
+          python3 tests/interop/interop_test.py > interop.log 2>&1 || { echo '=== failures ==='; grep -nE "FAIL|Traceback|Error|error:" interop.log | head -80; echo '=== tail ==='; tail -30 interop.log; exit 1; }
+          tail -5 interop.log
 
   apple:
     name: apple swift core tests + macOS app + DMG
@@ -123,12 +135,21 @@ jobs:
           xcodebuild -version
       - name: Swift core tests on macOS (Network.framework transport, PKCS#12, protocol node)
         working-directory: apple
-        run: swift test
+        run: |
+          set -o pipefail
+          swift test > ../swift-test.log 2>&1 || { echo '=== errors ==='; grep -nE "error:|failed|XCTAssert|Fatal" ../swift-test.log | head -60; echo '=== tail ==='; tail -40 ../swift-test.log; exit 1; }
+          grep -E "Executed|Test Suite 'All tests'" ../swift-test.log | tail -4
       - name: Build the SwiftUI views and macOS app
         working-directory: apple
-        run: swift build --product SwavoMac
+        run: |
+          set -o pipefail
+          swift build --product SwavoMac > ../swift-mac.log 2>&1 || { echo '=== errors ==='; grep -nE "error:" ../swift-mac.log | head -60; echo '=== tail ==='; tail -30 ../swift-mac.log; exit 1; }
+          tail -2 ../swift-mac.log
       - name: Build the universal macOS app and DMG (ad-hoc signed unless secrets are set)
-        run: apple/Scripts/make_macos_dmg.sh
+        run: |
+          set -o pipefail
+          apple/Scripts/make_macos_dmg.sh > dmg.log 2>&1 || { echo '=== errors ==='; grep -nE "error:|Error|fatal" dmg.log | head -60; echo '=== tail ==='; tail -40 dmg.log; exit 1; }
+          tail -15 dmg.log
         env:
           SWAVO_VERSION: 1.1.0
       - name: Inspect the DMG
@@ -161,9 +182,11 @@ jobs:
       - name: Build SwavoIOS and the SwavoShare extension for the iOS Simulator
         working-directory: apple
         run: |
-          xcodebuild -project SwavoIOS.xcodeproj -scheme SwavoIOS -configuration Debug \
+          set -o pipefail
+          xcodebuild -quiet -project SwavoIOS.xcodeproj -scheme SwavoIOS -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
-            CODE_SIGNING_ALLOWED=NO build
+            CODE_SIGNING_ALLOWED=NO build > ../ios-build.log 2>&1 || { echo '=== errors ==='; grep -nE "error:|BUILD FAILED|fatal" ../ios-build.log | head -80; echo '=== tail ==='; tail -30 ../ios-build.log; exit 1; }
+          tail -5 ../ios-build.log
       - name: Check the built app and extension
         run: |
           APP=$(find apple/build/ios/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
