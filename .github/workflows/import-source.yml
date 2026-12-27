@@ -1,0 +1,46 @@
+name: import-source
+
+# Imports a source archive referenced by .import/url.txt into main (excluding workflows, git
+# metadata and build output). The archive is verified against .import/sha256.txt first.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.import/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch, verify and unpack the archive
+        run: |
+          URL="$(tr -d '\r\n' < .import/url.txt)"
+          curl -sSL --fail --retry 3 "$URL" -o /tmp/src.tar.gz
+          echo "$(tr -d '\r\n' < .import/sha256.txt)  /tmp/src.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/src
+          tar -xzf /tmp/src.tar.gz -C /tmp/src
+      - name: Copy into the repository
+        run: |
+          rsync -a \
+            --exclude '.git' --exclude '.import' --exclude '.github/workflows' \
+            --exclude 'apple/.build' --exclude 'apple/build' --exclude '.openssl-include' \
+            --exclude 'dist' --exclude '.gradle' --exclude 'build' --exclude 'bin' --exclude 'obj' \
+            --exclude '__pycache__' --exclude '.swiftpm' \
+            /tmp/src/ "$GITHUB_WORKSPACE/"
+      - name: Commit and push
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "swavo-import"
+          git config user.email "swavo-import@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to import"; exit 0; fi
+          git commit -m "$(cat .import/note.txt 2>/dev/null || echo 'Import source archive')"
+          git pull --rebase origin main
+          git push origin HEAD:main
