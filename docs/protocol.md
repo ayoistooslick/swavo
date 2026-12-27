@@ -1,7 +1,8 @@
 # SWAVO protocol v1
 
-One protocol, two implementations (`android/core/src/main/kotlin/app/swavo/core` and
-`windows/src/Swavo.Core`). They must not share code; they only share this document and the tests in
+One protocol, three independent implementations: Kotlin (`android/core/src/main/kotlin/app/swavo/core`),
+C# (`windows/src/Swavo.Core`) and Swift (`apple/Sources/SwavoCore`, used by the macOS and iOS/iPadOS apps
+and by `swavo-node`). They must not share code; they only share this document and the tests in
 `tests/interop/`.
 
 ## Ports
@@ -26,8 +27,11 @@ and keep the private key in `identity.json` (private app storage). The SHA-256 o
 the device fingerprint. Peers are stored with the fingerprint they showed when pairing, and every later
 handshake must present the same certificate.
 
-1. TCP connect, TLS handshake with client certificates required on both ends (`needClientAuth`). The peers
-   are verified against the pinned fingerprint from the paired record, not against a CA.
+1. TCP connect, TLS handshake with client certificates required on both ends (`needClientAuth`; on Apple
+   platforms Network.framework with a PKCS#12 `SecIdentity`, on Linux OpenSSL). The peers are verified
+   against the pinned fingerprint from the paired record, not against a CA: JCA `TrustManager`, .NET
+   `SslStream` remote-certificate callback, OpenSSL peer-certificate check, or (Network.framework) the
+   peer certificate chain read from the TLS metadata — all compare the SHA-256 of the leaf DER.
 2. Both send `HELLO` with device id, name, platform, protocol version and a random nonce.
 3. Each side proves it holds the link key: `HMAC-SHA256(linkKeyHex, "swavo-link|" + role + "|" + ownNonce + "|" + peerNonce)`
    sent as `AUTH_PROOF`; the other side checks it and answers `AUTH_OK` or `AUTH_FAIL`.
@@ -78,14 +82,14 @@ binary header (transfer id hash, item index, offset, data). Max frame is 16 MB; 
 | 0x14/0x15 | ITEM_DONE / ITEM_RESULT | both | per-item completion, sha256, status (done/skipped/failed) |
 | 0x16 | TRANSFER_DONE | sender → receiver | no more chunks |
 | 0x17 | CANCEL | both | stop a transfer |
-| 0x1A/0x1B | GALLERY_LIST / GALLERY_PAGE | PC → phone | paged gallery with search |
-| 0x1C–0x1E | THUMB_REQ / THUMB / THUMB_FAIL | PC → phone | thumbnail bytes for one media id |
+| 0x1A/0x1B | GALLERY_LIST / GALLERY_PAGE | peer → peer | paged gallery with search |
+| 0x1C–0x1E | THUMB_REQ / THUMB / THUMB_FAIL | peer → peer | thumbnail bytes for one media id |
 | 0x20/0x21 | CLIP_PUSH / CLIP_ACK | both | clipboard text, sensitive text filtered before send |
-| 0x24 | SCREEN_NOTIFY | phone → PC | a screenshot exists (id, name, size, mtime) |
-| 0x40/0x41 | MOVE_CATS_REQ / MOVE_CATS | PC → phone | categories with count and bytes |
-| 0x42/0x43 | MOVE_ITEMS_REQ / MOVE_ITEMS | PC → phone | paged items for a category |
-| 0x44–0x46 | PULL_REQ / PULL_FAIL / PULL_OK | PC → phone | "send me these ids"; phone answers and starts a normal OFFER |
-| 0x60/0x61 | ACCOUNTS_REQ / ACCOUNTS | PC → phone | Google account names, empty unless sharing is on |
+| 0x24 | SCREEN_NOTIFY | screenshot device → peer | a screenshot exists (id, name, size, mtime) |
+| 0x40/0x41 | MOVE_CATS_REQ / MOVE_CATS | peer → peer | categories with count and bytes |
+| 0x42/0x43 | MOVE_ITEMS_REQ / MOVE_ITEMS | peer → peer | paged items for a category |
+| 0x44–0x46 | PULL_REQ / PULL_FAIL / PULL_OK | peer → peer | "send me these ids"; the holder answers and starts a normal OFFER |
+| 0x60/0x61 | ACCOUNTS_REQ / ACCOUNTS | peer → peer | Google account names, empty unless sharing is on |
 
 New capabilities get new message types; unknown types are ignored by receivers. That is the extension point.
 
@@ -111,8 +115,10 @@ New capabilities get new message types; unknown types are ignored by receivers. 
 ## State on disk
 
 JSON files in the state directory: `identity.json`, `settings.json`, `peers.json`, `transfers.json`,
-`clipboard.json`, `manifest.json`. Same names and fields on both platforms so a state folder can be
-inspected with the same expectations.
+`clipboard.json`, `manifest.json`. Same names and fields on Android, Windows, macOS and iOS so a state
+folder can be inspected with the same expectations. Default locations: `filesDir/state` (Android),
+`%LOCALAPPDATA%\SWAVO\state` (Windows), `~/Library/Application Support/SWAVO` (macOS),
+`Documents/SWAVO` (iOS, visible in Files).
 
 ## Path safety
 

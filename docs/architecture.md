@@ -3,101 +3,141 @@
 ## Shape
 
 ```
-                 Android phone                                Windows PC
-┌──────────────────────────────────────┐      ┌──────────────────────────────────────┐
-│  Swavo.App (Kotlin, plain Views)     │      │  Swavo.App (C# / WPF + tray)         │
-│  MainActivity, SwavoService,         │      │  MainWindow, AppState, GoogleSignIn  │
-│  Swavo.kt (node holder), Ui.kt       │      │  Ui.cs (view builders)               │
-│  Providers.kt: MediaStore gallery,   │      │  Win32 clipboard watch, drag-drop,   │
-│  MOVE categories, contacts vCard,    │      │  Explorer "--send" + single instance │
-│  AccountManager names                │      │                                      │
-├──────────────────────────────────────┤      ├──────────────────────────────────────┤
-│  Swavo.Core (Kotlin, pure JVM)       │◄────►│  Swavo.Core (C#, net8.0)             │
-│  Node.kt, Model.kt, Crypto.kt,       │ TLS  │  SwavoNode.cs, Model.cs, Crypto.cs,  │
-│  Tls.kt, Frames.kt, Store.kt,        │ UDP  │  Tls.cs, Frames.cs, Store.cs,        │
-│  Sources.kt, FsProviders.kt          │      │  Sources.cs                          │
-├──────────────────────────────────────┤      ├──────────────────────────────────────┤
-│  android/cli  (JVM node for tests)   │      │  windows/src/Swavo.Cli (.NET node)   │
-└──────────────────────────────────────┘      └──────────────────────────────────────┘
-             ▲                                              ▲
-             └──────────── tests/interop/interop_test.py ──┘
-                   (drives both CLIs against each other)
+      Android phone                 Windows PC                   Mac (menu bar)              iPhone / iPad
+┌───────────────────────┐   ┌───────────────────────────┐   ┌──────────────────────┐   ┌───────────────────────────┐
+│ Swavo.App (Kotlin,    │   │ Swavo.App (C# / WPF+tray) │   │ SwavoMac (SwiftUI +  │   │ SwavoIOS (SwiftUI +       │
+│ plain Views)          │   │ MainWindow, AppState,     │   │ MenuBarExtra) +      │   │ SwavoShare extension)     │
+│ SwavoService,         │   │ GoogleSignIn, Ui.cs       │   │ MacRuntime           │   │ IOSRuntime, Photos…       │
+│ Providers.kt          │   │ Win32 clipboard drag-drop │   │ clipboard, Desktop   │   │ PhotoKit gallery + MOVE,  │
+│ MediaStore/Contacts   │   │ Explorer "--send"         │   │ watcher, MacMove     │   │ ShareInbox (App Group)    │
+├───────────────────────┤   ├───────────────────────────┤   ├──────────────────────┤   ├───────────────────────────┤
+│ Swavo.Core (Kotlin)   │◄─►│ Swavo.Core (C#, net8.0)   │◄─►│ SwavoCore (Swift)    │◄─►│ SwavoCore (Swift)         │
+│ Node, Model, Crypto,  │TLS│ SwavoNode, Model, Crypto, │TLS│ Node, Model, Crypto, │TLS│ Node, Model, Crypto,      │
+│ Tls (JCA), Frames,    │UDP│ Tls (SslStream), Frames,  │UDP│ NetworkTlsProvider,  │UDP│ NetworkTlsProvider,       │
+│ Store, Sources, Fs…   │   │ Store, Sources, Fs…       │   │ Pkcs12, Store, Frames│   │ Pkcs12, Store, Frames     │
+├───────────────────────┤   ├───────────────────────────┤   ├──────────────────────┤   ├───────────────────────────┤
+│ android/cli (JVM)     │   │ windows/src/Swavo.Cli     │   │ SwavoUI (shared      │   │ (same Swift core + UI     │
+│                       │   │                           │   │ SwiftUI views)       │   │  from SwavoApple package) │
+└───────────────────────┘   └───────────────────────────┘   ├──────────────────────┤   └───────────────────────────┘
+              ▲                         ▲                   │ apple/Sources/       │              ▲
+              │                         │                   │ swavo-node (Linux,   │              │
+              └──── tests/interop/interop_test.py ──────────┤ OpenSSL transport)   ├──────────────┘
+                     (kotlin-dotnet, swift-dotnet,           └──────────────────────┘
+                      kotlin-swift, swift-swift)
 ```
 
-Why two implementations of one protocol rather than shared code:
+There are **three independent implementations of protocol v1** — Kotlin (`android/core`), C#
+(`windows/src/Swavo.Core`) and Swift (`apple/Sources/SwavoCore`) — and no shared code between them. The
+protocol is fully specified in `docs/protocol.md`, and the interop suite drives the CLI nodes of all three
+against each other over real UDP discovery and mutual-TLS TCP. The Swift node runs on Linux over OpenSSL, so
+the interop job covers every pair (kotlin↔dotnet, swift↔dotnet, kotlin↔swift, swift↔swift); on Apple
+platforms the same core uses Network.framework instead.
 
-- Android wants Kotlin with no runtime dependencies beyond `org.json`; Windows wants .NET with native WPF
-  and Win32 access. Forcing one runtime onto both (Kotlin/Native, .NET for Android, React Native, a local
-  web server) costs size, battery, startup or platform integration.
-- The protocol is small and fully specified in `docs/protocol.md`. Two implementations that are tested
-  against each other catch accidental coupling and spec gaps. The interop suite is not optional.
+Why separate implementations: Android wants Kotlin with no runtime beyond `org.json`; Windows wants .NET with
+native WPF/Win32; Apple wants Swift with SwiftUI, Network.framework and PhotoKit. Forcing one runtime onto all
+of them costs size, battery, startup time or platform integration. Independent cores that must agree on the
+wire keep accidental coupling and spec gaps visible, and the interop suite is not optional.
 
-## Core node (`SwavoNode` / `Node.kt`)
+## Protocol core (one design, three languages)
 
-One class that owns everything:
+Each core is one long-lived node object (`SwavoNode` / `Node.kt`) that owns:
 
-- **Identity & settings** — loaded from `StateStore`, private to the app.
-- **Discovery** — UDP broadcast announce + probe/reply loop; nearby devices map; pairing sessions advertised.
-- **Listener + dialer** — TLS server socket on the listen port, mutual TLS handshake, fingerprint + link
-  auth; auto-reconnect loop for paired peers; only the smaller device id dials.
-- **Pairing** — session state, code check, ephemeral ECDH + HKDF link key, persistent `PeerRecord`.
-- **Transfers** — outbound queue with per-peer serialisation, chunking, backpressure, cancel, pause/resume,
-  retry, throttle hook (tests). Inbound state per transfer: partial files, hashing, duplicate/manifest logic,
+- **Identity & settings** — loaded from `StateStore`, private to the app: ECDSA P-256 key + self-signed X.509
+  certificate, device id, name, platform, settings.
+- **Discovery** — UDP broadcast announce + probe/reply loop (`47821`); nearby device map; pairing sessions
+  advertised. Discovery only advertises — everything used for a connection is authenticated by TLS + pairing.
+- **Listener + dialer** — TLS server socket on the listen port (`47822`), mutual TLS with pinned fingerprints,
+  `HELLO`/`AUTH_PROOF` link authentication, auto-reconnect for paired peers, only the smaller device id dials.
+- **Pairing** — 6-digit code session, ephemeral ECDH + HKDF-SHA256 link key, persistent `PeerRecord`;
+  revoke deletes the key under the same lock a handshake uses to register a link.
+- **Transfers** — outbound queue with per-peer serialisation, 128 KB chunks, backpressure, cancel, retry,
+  resume from partial files; inbound state per transfer: partial files, hashing, duplicate/manifest checks,
   accept/reject, auto-accept rules, conflict naming.
-- **Services for the peer** — gallery list/thumbnail/resolve, MOVE categories/items/resolve, Google account
-  names, screenshot notices. On Android these are backed by MediaStore/ContactsContract/AccountManager
-  (`Providers.kt`); on Windows the test CLI can back them with folders (`FsGallery`/`FsMove`).
-- **Clipboard** — send with sensitive-content filter, receive, bounded history, clear.
-- **Events** — `NodeListener` / `INodeListener` callbacks; both apps marshal them onto their UI thread.
+- **Services** — gallery list/thumb/resolve, MOVE categories/items/resolve, Google account names, screenshot
+  notices — backed by a small provider interface per platform.
+- **Clipboard** — send with the sensitive-content filter, receive, bounded history, clear.
+- **Events** — listener callbacks; each app marshals them onto its UI thread.
 
-`Node.start()` is idempotent and binds synchronously; `stop()` closes sockets and threads.
+### Transport backends
+
+| Platform | Backend | Identity for TLS | Pinning |
+|---|---|---|---|
+| Android / JVM | JCA `SSLContext` + `KeyManager`/`TrustManager` | `KeyStore` built in memory from the stored key + certificate | TrustManager checks the peer certificate SHA-256 against the paired record |
+| Windows / .NET | `SslStream`/`SslStreamCertificateContext` | ephemeral in-memory `X509Certificate2` with the private key | remote certificate callback checks the SHA-256 against the paired record |
+| macOS / iOS | `Network.framework` (`NWListener`/`NWConnection`) | PKCS#12 built in memory → `SecPKCS12Import` → `SecIdentity` | `sec_protocol_metadata_access_peer_certificate_chain` + SHA-256 check before `HELLO` |
+| Linux (CLI/tests) | OpenSSL via a small C shim | in-memory `SSL_CTX` with the key/cert PEM | `SSL_get_peer_certificate` + SHA-256 check |
+
+The PKCS#12 writer in Swift (`Pkcs12.swift`) is PBE-SHA1-3DES + SHA-1 MAC (the classic
+`1.2.840.113549.1.12.1.3` scheme) with the OpenSSL-compatible KDF; the test suite checks its output against
+`openssl pkcs12` and feeds it to `SecPKCS12Import` in the macOS CI job.
 
 ### Platform providers
 
-- **Android** (`Providers.kt`): `ContentSource` streams `content://` URIs via `ParcelFileDescriptor` with
-  seek to resume offsets; `MediaGallery` queries MediaStore images+videos, builds thumbnails with
-  `loadThumbnail` (API 29+) or a decoded fallback; `MediaMove` builds categories from MediaStore
-  (images, videos, audio split by IS_MUSIC, Downloads, Files by extension for documents/other) and exports
-  contacts to a temporary `.vcf`; `AndroidAccounts` lists `com.google` accounts only when the setting is on.
+- **Android** (`app/.../Providers.kt`): `ContentSource` streams `content://` URIs via `ParcelFileDescriptor`
+  with seek for resume; `MediaGallery` queries MediaStore images+videos and builds thumbnails
+  (`loadThumbnail` on API 29+, decoded fallback); `MediaMove` builds categories from MediaStore (photos,
+  videos, audio by IS_MUSIC, downloads, documents, other) and exports contacts to a temporary `.vcf`;
+  `AndroidAccounts` lists `com.google` accounts only when the setting is on.
 - **Windows**: the app sends local files and folders (`FileExpansion`), receives into the destination,
-  watches the clipboard through `GetClipboardSequenceNumber` + WPF `Clipboard`, and is the client for MOVE,
-  gallery and accounts. It does not serve a gallery or MOVE list to the phone in 1.0.
+  watches the clipboard (`GetClipboardSequenceNumber` + WPF `Clipboard`), and is the MOVE/gallery/accounts
+  *client*. It does not serve a MOVE list or gallery to other devices.
+- **macOS** (`SwavoMac/MacRuntime.swift`): `MacMoveProvider` over `~/Pictures`, `~/Movies`, `~/Music`,
+  `~/Documents`, `~/Downloads`; gallery served from `~/Pictures` via `FsGallery`; clipboard via
+  `NSPasteboard` change count; screenshots by watching `~/Desktop` for new `Screenshot*` files.
+- **iOS/iPadOS** (`SwavoIOS/IOSPlatform.swift`): `PhotosGallery` lists photos/videos with PhotoKit,
+  thumbnails with `PHImageManager`, assets exported with `PHAssetResourceManager` only on pull;
+  `PhotosMove` serves Photos/Videos categories and `Documents/SWAVO`; clipboard outgoing is user-initiated
+  (`UIPasteboard`), incoming is written to the general pasteboard; screenshots are recognised through the
+  PhotoKit screenshot subtype. `FsGallery`/`FsMove` from the core remain the CLI/test providers on all
+  platforms.
 
 ## Apps
 
 ### Android (`android/app`)
 
-- `SwavoApp` + `Swavo` object: process-wide `SwavoNode` on a `StateStore` in `filesDir/state`; `Hub` fans the
-  `NodeListener` out to the activity (when visible) and the service (always).
-- `SwavoService`: foreground service (`dataSync`). Starts the node, keeps the ongoing notification, posts
-  incoming-offer notifications with accept/reject actions (which call back into the node), posts "all
-  yours." / failed notifications, and runs `ScreenshotWatcher` (a `ContentObserver` on MediaStore images
-  looking for new `Screenshot%` entries).
-- `MainActivity`: single activity, four tabs built programmatically with `Ui.kt` helpers:
-  home (pairing, nearby, paired), move (what the phone can offer), send (picker, clipboard, history),
-  you (settings, Google, battery). Share intents (`ACTION_SEND` / `SEND_MULTIPLE`) queue transfers or send
-  shared text as clipboard. Clipboard reads only while resumed. Runtime permissions are requested up front
-  (notifications, media, contacts) and GET_ACCOUNTS only when the user enables account sharing.
-- UI is plain Android views — no Compose, no AppCompat, no third-party UI library. The APK is under 1 MB.
+- `SwavoApp` + `Swavo` object: process-wide node on `filesDir/state`; `Hub` fans the listener to the
+  activity (when visible) and the service (always).
+- `SwavoService`: foreground service (`dataSync`), ongoing notification, incoming-offer notifications with
+  accept/reject actions, finished/failed notifications, `ScreenshotWatcher` (MediaStore `ContentObserver`
+  for new `Screenshot%` entries).
+- `MainActivity`: single activity, four tabs built with `Ui.kt` helpers (home/pairing, MOVE, send, you).
+  Share intents queue transfers or send shared text as clipboard; clipboard reads only while resumed;
+  runtime permissions requested up front (notifications, media, contacts) and GET_ACCOUNTS only when the
+  user enables account sharing. Plain views, no Compose/AppCompat, APK under 1 MB.
 
 ### Windows (`windows/src/Swavo.App`)
 
-- `AppState`: owns the node (`%LOCALAPPDATA%\SWAVO\state`), forwards events to the window/tray, holds
-  PC-only extras (`extras.json`: auto-grab photos).
-- `App.xaml.cs`: single instance via named mutex + named pipe (second instance forwards `--send <paths>` or
-  "show" to the first), tray icon with menu (open, send files, quit) and balloon notifications.
-- `MainWindow`: XAML shell (header wordmark, tab strip, page host, footer) with code-behind page builders
-  for home, move, send, gallery, you. Drag-and-drop anywhere on the window, Explorer context-menu entry
-  `Swavo.exe --send "%1"`, folder pickers via WinForms dialogs, clipboard watch timer (700 ms) and
-  auto-grab photo poll (90 s).
-- `GoogleSignIn`: browser sign-in URL with `login_hint`-style `Email=` parameter; optional OAuth 2.0 device
-  flow when `SWAVO_GOOGLE_CLIENT_ID` is set.
-- Self-contained single-file publish (`Swavo.exe`), NSIS installer registers shortcuts, context menu and
-  Apps & Features entry per user; uninstall keeps the state folder on purpose.
+- `AppState`: owns the node (`%LOCALAPPDATA%\SWAVO\state`), forwards events, holds `extras.json`.
+- `App.xaml.cs`: single instance via named mutex + pipe (`--send <paths>` forwarded to the first instance),
+  tray icon with menu and balloon notifications.
+- `MainWindow`: XAML shell with code-behind page builders for home, move, send, gallery, you; drag-and-drop,
+  Explorer context-menu `--send "%1"`, folder pickers, 700 ms clipboard watch, 90 s auto-grab photo poll.
+- `GoogleSignIn`: browser sign-in URL with prefilled account; optional OAuth 2.0 device flow with
+  `SWAVO_GOOGLE_CLIENT_ID`.
+- Self-contained single-file publish (`Swavo.exe`) + NSIS per-user installer; uninstall keeps state.
+
+### macOS (`apple/Sources/SwavoMac` + `SwavoUI`)
+
+- `SwavoMacApp`: `@main` SwiftUI app — `WindowGroup` main window, `MenuBarExtra`, `Settings` scene.
+- `MacRuntime` (in `MacAppDelegate`/app state): app lifecycle, clipboard poll, Desktop screenshot watcher,
+  user notifications, "open received items", default destination `~/Downloads/SWAVO`.
+- `SwavoUI` is shared with the iOS app: `AppModel` (an `ObservableObject` wrapping the node for SwiftUI),
+  `Brand` (wordmark/symbol assets from the SwiftPM resource bundle, palette matching the other apps),
+  `DevicesView`, `TransfersView`, `GalleryView`, `MoveView`, `ClipboardView`, `SettingsView`, `RootView`, and
+  `Components` (cards, pills, progress rows, image loader with UIKit/AppKit fallback).
+
+### iPhone / iPad (`apple/Sources/SwavoIOS`, `SwavoShare`)
+
+- `SwavoIOSApp`: `@main` SwiftUI app with tabs over the shared views.
+- `IOSRuntime`: PhotoKit permission requests, notification permission, share-inbox draining,
+  `beginBackgroundTask` while transfers are active, pasteboard bridging, notification posting.
+- `ShareInbox`: App Group (`group.com.swavo.app`) inbox shared with the share extension.
+- `ShareViewController`: receives images, videos, files and text from the share sheet and writes them to the
+  inbox; the app picks them up when active.
 
 ## Design system
 
-Both apps use the same tokens and shapes:
+All four apps use the same tokens and shapes:
 
 | Token | Value | Use |
 |---|---|---|
@@ -107,23 +147,24 @@ Both apps use the same tokens and shapes:
 | muted | `#6B655C` | secondary copy, labels |
 | orange | `#FF4D1C` (dark surfaces `#FF5A28`) | the dot in the logo, connected state, progress |
 
-Type: system sans (Roboto on Android, Segoe UI on Windows), heavy weight for headlines, monospace for codes
-and fingerprints. Copy is short and human: "let's get these two talking.", "what's coming with you?",
-"all yours.", "nobody's connected rn." — while error and security messages stay plain and precise.
+Type: system sans (Roboto, Segoe UI, SF Pro), heavy weight for headlines, monospace for codes and
+fingerprints. Copy is short and human: "let's get these two talking.", "what's coming with you?",
+"all yours.", "nobody's connected rn." — error and security messages stay plain and precise.
 
-The logo (`brand/`): one continuous signature stroke for **SW**, drawn geometric **avo**, an orange full
-stop. SVG sources for light/dark wordmark, standalone symbol, app icon (rounded and circular), banner and a
-monochrome notification mark; rendered by `brand/render.mjs` to PNGs, the Windows `.ico`, and Android
-mipmaps + vector drawables.
+Brand (`brand/`): one continuous signature stroke for **SW**, drawn geometric **avo**, an orange full stop.
+SVG sources for light/dark wordmark, symbol, app icon, banner and notification mark, rendered by
+`brand/render.mjs` to PNGs, the Windows `.ico`, Android mipmaps/vector drawables, and the Apple app icon +
+the copies bundled in `SwavoUI/Resources`.
 
 ## Extensibility
 
-- Protocol: add a message type number, a JSON shape, handlers on both cores, and interop checks. Unknown
-  types are ignored, so older peers stay compatible.
+- Protocol: add a message type number, a JSON shape, handlers in all three cores, and interop checks.
+  Unknown types are ignored, so older peers stay compatible.
 - Node services: gallery, MOVE and accounts are interfaces (`GalleryProvider`, `MoveProvider`,
-  `AccountProvider`) on Android and the app side; new capabilities (notifications, bookmarks, calendar) can
-  follow the same request/response or pull-then-OFFER pattern.
-- Screenshot flow is a template for "something happened on the phone, offer it to the PC": notify, pull on
-  approval, land in a configured folder.
-- Apps build pages from lists of records, so new record kinds show up as new tabs/sections without
-  touching the connection layer.
+  `AccountProvider` on Android; `IGalleryProvider`/`IMoveProvider`/`IAccountProvider` in C#; protocols in
+  Swift) implemented per platform. New capabilities (notifications, bookmarks, calendar) follow the same
+  request/response or pull-then-OFFER pattern.
+- Screenshot flow is the template for "something happened on one device, offer it to another": notify,
+  pull on approval, land in a configured folder.
+- Apps build screens from lists of records, so new record kinds show up as new sections without touching
+  the connection layer.
