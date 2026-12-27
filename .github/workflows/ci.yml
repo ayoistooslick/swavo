@@ -72,17 +72,17 @@ jobs:
         run: |
           & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 installer\swavo.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-Item dist\SWAVO-Setup-1.0.0.exe | Select-Object Name, Length
+          Get-Item dist\SWAVO-Setup-1.1.0.exe | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: swavo-installer
-          path: dist/SWAVO-Setup-1.0.0.exe
+          path: dist/SWAVO-Setup-1.1.0.exe
           if-no-files-found: error
 
   interop:
-    name: kotlin phone <-> dotnet pc interop
+    name: kotlin <-> dotnet <-> swift interop
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -93,13 +93,84 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - uses: gradle/actions/setup-gradle@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.0.3'
+      - name: Install OpenSSL headers for the Swift Linux transport
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev
       - name: Build the JVM phone CLI
         working-directory: android
         run: ./gradlew :cli:fatJar --console=plain
       - name: Build the .NET PC CLI
         run: dotnet build windows/src/Swavo.Cli/Swavo.Cli.csproj -c Release
-      - name: Run the cross-language suite
+      - name: Build the Swift node (OpenSSL transport)
+        working-directory: apple
+        run: swift build -c release --product swavo-node
+      - name: Run the cross-language suite (kotlin-dotnet, swift-dotnet, kotlin-swift, swift-swift)
         env:
           JAVA: java
           DOTNET: dotnet
         run: python3 tests/interop/interop_test.py
+
+  apple:
+    name: apple swift core tests + macOS app + DMG
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift and Xcode versions
+        run: |
+          swift --version
+          xcodebuild -version
+      - name: Swift core tests on macOS (Network.framework transport, PKCS#12, protocol node)
+        working-directory: apple
+        run: swift test
+      - name: Build the SwiftUI views and macOS app
+        working-directory: apple
+        run: swift build --product SwavoMac
+      - name: Build the universal macOS app and DMG (ad-hoc signed unless secrets are set)
+        run: apple/Scripts/make_macos_dmg.sh
+        env:
+          SWAVO_VERSION: 1.1.0
+      - name: Inspect the DMG
+        run: |
+          ls -la dist
+          hdiutil attach dist/SWAVO-1.1.0-macOS-universal.dmg -nobrowse -readonly -mountpoint /tmp/swavo-dmg
+          ls -la /tmp/swavo-dmg
+          test -x "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
+          lipo -archs "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
+          plutil -lint "/tmp/swavo-dmg/SWAVO.app/Contents/Info.plist"
+          codesign --verify --deep --strict "/tmp/swavo-dmg/SWAVO.app"
+          hdiutil detach /tmp/swavo-dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-macos-dmg
+          path: dist/SWAVO-1.1.0-macOS-universal.dmg
+          if-no-files-found: error
+
+  ios:
+    name: iOS/iPadOS app + share extension (simulator build)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate the Xcode project
+        working-directory: apple
+        run: xcodegen generate
+      - name: Build SwavoIOS and the SwavoShare extension for the iOS Simulator
+        working-directory: apple
+        run: |
+          xcodebuild -project SwavoIOS.xcodeproj -scheme SwavoIOS -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Check the built app and extension
+        run: |
+          APP=$(find apple/build/ios/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          echo "APP=$APP"
+          ls -la "$APP"
+          ls -la "$APP/PlugIns" || true
+          plutil -lint "$APP/Info.plist"
+          test -f "$APP/PlugIns/SwavoShare.appex/Info.plist"
+          test -f "$APP/PlugIns/SwavoShare.appex/SwavoShare"
