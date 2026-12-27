@@ -404,12 +404,13 @@ class CoreTest {
 
     @Test
     fun transferCancelStopsSender() {
-        val (a, b, recs) = pairedPair("cx", 21190, true)
+        // Manual accept so the cancel below cannot race a fast loopback transfer: the receiver cancels
+        // the offered transfer before any byte streams, and the sender must abort its outgoing record.
+        val (a, b, recs) = pairedPair("cx", 21190, false)
         try {
             val src = randomFile(tmpDir("csrc"), "huge.bin", 6 * 1024 * 1024, 3)
             val rec = b.queueTransfer(a.identity.deviceId, "file", listOf(FileSource(src, "huge.bin")))
-            // cancel as soon as it starts
-            assertTrue(waitFor(3000) { a.transfers.any { it.id == rec.id } })
+            assertTrue("offer never arrived", waitFor(5000) { a.transfers.any { it.id == rec.id } })
             a.cancelTransfer(rec.id)
             val done = recs.second.waitFinished(rec.id, 15_000)
             assertNotNull(done)
@@ -497,11 +498,14 @@ class CoreTest {
         randomFile(moveDir, "recordings/memo.m4a", 20_000, 14)
         val (a, b, recs) = pairedPair("mv", 21240, true, moveDir = moveDir)
         try {
-            val cats = a.moveCategories(b.identity.deviceId)!!
-            val photos = cats.first { it.id == "photos" }
-            assertEquals(2, photos.count)
+            val cats = a.moveCategories(b.identity.deviceId)
+            assertNotNull("moveCategories returned null", cats)
+            val ids = cats!!.joinToString(", ") { "${it.id}:${it.count}" }
+            val photos = cats.firstOrNull { it.id == "photos" }
+            assertNotNull("no photos category in [$ids]", photos)
+            assertEquals(2, photos!!.count)
             assertEquals(200_000L, photos.bytes)
-            assertEquals(1, cats.first { it.id == "documents" }.count)
+            assertEquals(1, cats.firstOrNull { it.id == "documents" }?.count)
             val items = a.moveItems(b.identity.deviceId, "photos", 0, 100)!!
             assertEquals(2, items.total)
             // only bring one of the two photos

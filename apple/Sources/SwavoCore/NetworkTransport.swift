@@ -91,7 +91,9 @@ public final class NetworkTlsProvider: TlsProvider {
         let secMeta = meta.securityProtocolMetadata
         var der = Data()
         sec_protocol_metadata_access_peer_certificate_chain(secMeta) { cert in
-            if der.isEmpty, let ref = sec_certificate_copy_ref(cert)?.takeRetainedValue() {
+            if der.isEmpty {
+                // sec_certificate_copy_ref is non-null and returns a +1 reference.
+                let ref = sec_certificate_copy_ref(cert).takeRetainedValue()
                 der = SecCertificateCopyData(ref) as Data
             }
         }

@@ -38,6 +38,8 @@ targets:
     dependencies:
       - package: SwavoApple
         product: SwavoUI
+      - package: SwavoApple
+        product: SwavoCore
       - target: SwavoShare
         embed: true
     settings:

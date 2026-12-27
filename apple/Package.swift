@@ -21,7 +21,14 @@ if fm.fileExists(atPath: packageDir + "/Sources/CSwavoOpenSSL/.openssl-include/o
 // and AppKit are Apple SDKs. On Linux the package builds just the core, the OpenSSL
 // transport and swavo-node, which is what the interop suite drives.
 var extraTargets: [Target] = []
+var products: [Product] = [
+    .library(name: "SwavoCore", targets: ["SwavoCore"]),
+    .executable(name: "swavo-node", targets: ["swavo-node"]),
+]
 #if os(macOS)
+// SwavoUI is also the shared SwiftUI layer of the iOS app (built through SwavoIOS.xcodeproj),
+// so it is exported as its own library product.
+products.append(.library(name: "SwavoUI", targets: ["SwavoUI"]))
 extraTargets = [
     .target(
         name: "SwavoUI",
@@ -40,10 +47,7 @@ extraTargets = [
 let package = Package(
     name: "SwavoApple",
     platforms: [.macOS(.v13), .iOS(.v16)],
-    products: [
-        .library(name: "SwavoCore", targets: ["SwavoCore"]),
-        .executable(name: "swavo-node", targets: ["swavo-node"]),
-    ],
+    products: products,
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
     ],

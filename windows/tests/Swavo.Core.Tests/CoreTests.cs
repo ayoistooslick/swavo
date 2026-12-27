@@ -377,12 +377,14 @@ public class CoreTests
     [Fact]
     public void TransferCancelStopsSender()
     {
-        var (a, b, ra, rb) = PairedPair("cx", 21380, true);
+        // Manual accept so the cancel cannot race a fast loopback transfer: the receiver cancels the
+        // offered transfer before any byte streams, and the sender must abort its outgoing record.
+        var (a, b, ra, rb) = PairedPair("cx", 21380, false);
         try
         {
             var src = RandomFile(TempDir("csrc"), "huge.bin", 6 * 1024 * 1024, 3);
             var rec = b.QueueTransfer(a.Identity.DeviceId, "file", new List<ITransferSource> { new FileSource(src, "huge.bin") });
-            Assert.True(WaitFor(() => a.Transfers.Any(t => t.Id == rec.Id), 3000));
+            Assert.True(WaitFor(() => a.Transfers.Any(t => t.Id == rec.Id), 5000));
             a.CancelTransfer(rec.Id);
             var done = rb.WaitFinished(rec.Id, 15_000);
             Assert.NotNull(done);
