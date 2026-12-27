@@ -1,1 +1,1 @@
-Update docs for 1.1.0: architecture, protocol, limitations, testing, changelog, install and troubleshooting
+Ignore SIGPIPE in Swift node (fixes crash when a peer drops a link), lock peer snapshot on link auth, fix SwavoUI Brand import; harden interop harness
