@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-SWAVO interop test: drives the real Android-side core (Kotlin/JVM, `swavo-link-cli.jar`)
-against the real Windows-side core (.NET, `swavo-link-cli.dll`) over localhost.
+SWAVO interop test: drives the real cores against each other over localhost.
+Kotlin/JVM (`swavo-link-cli.jar`), .NET (`swavo-link-cli.dll`) and Swift (`apple/.build/release/swavo-node`).
+Each available pair runs the full suite: every pair of cores must agree on protocol v1.
 
 Everything here is protocol code shared with the apps. The GUI layers are thin wrappers
 (see docs/testing.md for what is and is not covered by hardware testing).
@@ -11,6 +12,8 @@ Usage:
 Environment overrides:
     SWAVO_JAR        path to swavo-link-cli.jar
     SWAVO_DOTNET_CLI path to swavo-link-cli.dll
+    SWAVO_SWIFT_NODE path to the Swift swavo-node binary
+    SWAVO_PAIRS      comma list of pairs to run: kotlin-dotnet,swift-dotnet,kotlin-swift,swift-swift
     JAVA             java executable
     DOTNET           dotnet executable
 """
@@ -33,6 +36,8 @@ DOTNET = os.environ.get("DOTNET") or shutil.which("dotnet") or "dotnet"
 JAR = os.environ.get("SWAVO_JAR") or os.path.join(ROOT, "android", "cli", "build", "libs", "swavo-link-cli.jar")
 DLL = os.environ.get("SWAVO_DOTNET_CLI") or os.path.join(
     ROOT, "windows", "src", "Swavo.Cli", "bin", "Release", "net8.0", "swavo-link-cli.dll")
+SWIFT_BIN = os.environ.get("SWAVO_SWIFT_NODE") or os.path.join(
+    ROOT, "apple", ".build", "release", "swavo-node")
 
 WORK = tempfile.mkdtemp(prefix="swavo-interop-")
 results = []
@@ -217,6 +222,15 @@ def dotnet_node(label, data_dir, name, listen, dest, extra=None, throttle=0):
     return CliNode(label, argv, env=env)
 
 
+def swift_node(label, data_dir, name, platform, listen, dest, extra=None, throttle=0):
+    argv = [SWIFT_BIN, "--dir", data_dir, "--name", name, "--platform", platform,
+            "--listen", str(listen), "--dest", dest]
+    if throttle:
+        argv += ["--throttle", str(throttle)]
+    argv += extra or []
+    return CliNode(label, argv)
+
+
 def pair_nodes(pc, phone, code=None, wrong_code=None):
     """PC hosts a pairing session; phone joins it. Returns the session event."""
     start = pc.mark()
@@ -250,26 +264,35 @@ def accept_phone_pulls(node):
     """Auto-accept is on for test nodes; nothing to do."""
 
 
-def main():
-    if not os.path.isfile(JAR):
-        print("Missing " + JAR + " (build it with: cd android && ./gradlew :cli:fatJar)")
-        sys.exit(2)
-    if not os.path.isfile(DLL):
-        print("Missing " + DLL + " (build it with: dotnet build windows/src/Swavo.Cli -c Release)")
-        sys.exit(2)
+def _swift_pc(label, data_dir, name, listen, dest, extra=None, throttle=0):
+    return swift_node(label, data_dir, name, "macos", listen, dest, extra, throttle)
 
-    print("SWAVO interop test")
-    print("  java   :", JAVA)
-    print("  dotnet :", DOTNET)
-    print("  work   :", WORK)
 
-    phone_dir = os.path.join(WORK, "phone")
-    pc_dir = os.path.join(WORK, "pc")
-    phone_dest = os.path.join(WORK, "phone-inbox")
-    pc_dest = os.path.join(WORK, "pc-inbox")
-    media = os.path.join(WORK, "media")
-    moved = os.path.join(WORK, "movable")
-    src = os.path.join(WORK, "src")
+PAIR_FACTORIES = {
+    "kotlin-dotnet": (lambda *a: java_node(*a), lambda *a: dotnet_node(*a)),
+    "swift-dotnet": (lambda *a: swift_node(*a), lambda *a: dotnet_node(*a)),
+    "kotlin-swift": (lambda *a: java_node(*a), _swift_pc),
+    "swift-swift": (lambda *a: swift_node(*a), _swift_pc),
+}
+
+
+def run_suite(label, phone_factory, pc_factory, base, work):
+    """Runs the full interop suite for one pair of cores."""
+    global check
+    global_check = check
+
+    def labelled_check(name, cond, detail=""):
+        global_check("[" + label + "] " + name, cond, detail)
+
+    check = labelled_check
+    section("SUITE " + label)
+    phone_dir = os.path.join(work, "phone")
+    pc_dir = os.path.join(work, "pc")
+    phone_dest = os.path.join(work, "phone-inbox")
+    pc_dest = os.path.join(work, "pc-inbox")
+    media = os.path.join(work, "media")
+    moved = os.path.join(work, "movable")
+    src = os.path.join(work, "src")
     os.makedirs(media); os.makedirs(os.path.join(moved, "trips")); os.makedirs(os.path.join(moved, "docs")); os.makedirs(src)
     os.makedirs(os.path.join(src, "folder", "sub"))
 
@@ -279,14 +302,15 @@ def main():
     write_random(os.path.join(moved, "trips", "rome.png"), 80_000, 12)
     write_random(os.path.join(moved, "docs", "cv.pdf"), 30_000, 13)
 
-    phone = java_node("phone", phone_dir, "Pixel 9", "android", 27832, phone_dest,
-                      ["--gallery-dir", media, "--move-dir", moved, "--clipboard", "--auto-accept"], throttle=15)
-    pc = dotnet_node("pc", pc_dir, "HP ProBook", 27833, pc_dest,
-                     ["--auto-accept", "--auto-screenshot", "--clipboard"])
-    pc_id = pc.hello()["deviceId"]
-    phone_id = phone.hello()["deviceId"]
-
+    phone = None
+    pc = None
     try:
+        phone = phone_factory("phone", phone_dir, "Pixel 9", "android", base, phone_dest,
+                              ["--gallery-dir", media, "--move-dir", moved, "--clipboard", "--auto-accept"], 15)
+        pc = pc_factory("pc", pc_dir, "HP ProBook", base + 1, pc_dest,
+                        ["--auto-accept", "--auto-screenshot", "--clipboard"], 0)
+        pc_id = pc.hello()["deviceId"]
+        phone_id = phone.hello()["deviceId"]
         # ------------------------------------------------------------ discovery
         section("1. Discovery")
         def nearby_has(node, dev_id):
@@ -296,13 +320,13 @@ def main():
             if not ev:
                 return None
             for d in ev.get("devices", []):
-                if d["device"]["deviceId"] == dev_id and d["address"] and d["port"] in (27832, 27833):
+                if d["device"]["deviceId"] == dev_id and d["address"] and d["port"] in (base, base + 1):
                     return d
             return None
         seen_on_phone = wait_until(lambda: nearby_has(phone, pc_id), 8)
         seen_on_pc = wait_until(lambda: nearby_has(pc, phone_id), 8)
-        check("phone discovers the PC over UDP broadcast", seen_on_phone and seen_on_phone["device"]["platform"] == "windows", seen_on_phone)
-        check("PC discovers the phone over UDP broadcast", seen_on_pc and seen_on_pc["device"]["platform"] == "android", seen_on_pc)
+        check("phone discovers the PC over UDP broadcast", seen_on_phone and seen_on_phone["device"]["platform"] in ("windows", "macos"), seen_on_phone)
+        check("PC discovers the phone over UDP broadcast", seen_on_pc and seen_on_pc["device"]["platform"] in ("android", "ios"), seen_on_pc)
 
         # ------------------------------------------------------------ pairing
         section("2. Pairing")
@@ -322,11 +346,11 @@ def main():
             session = pair_nodes(pc, phone)
         else:
             p_start = phone.mark()
-            phone.cmd(f"pair-join 127.0.0.1 27833 {session['sessionId']} {session['code']}")
+            phone.cmd(f"pair-join 127.0.0.1 {pc_port(pc)} {session['sessionId']} {session['code']}")
         ok_pc = pc.wait(lambda e: e.get("event") == "pairing_result" and e.get("ok"), 8)
         ok_phone = phone.wait(lambda e: e.get("event") == "pairing_result" and e.get("ok"), 8)
-        check("pairing succeeds with the shown code (PC)", ok_pc is not None and ok_pc["peer"]["platform"] == "android", ok_pc)
-        check("pairing succeeds with the shown code (phone)", ok_phone is not None and ok_phone["peer"]["platform"] == "windows", ok_phone)
+        check("pairing succeeds with the shown code (PC)", ok_pc is not None and ok_pc["peer"]["platform"] in ("android", "ios"), ok_pc)
+        check("pairing succeeds with the shown code (phone)", ok_phone is not None and ok_phone["peer"]["platform"] in ("windows", "macos"), ok_phone)
         check("both devices store the same link key",
               pc.status()["peers"][0] is not None and phone.status()["peers"][0] is not None)
         check("authenticated link comes up on the PC", connected(pc, phone_id, 12) is not None)
@@ -436,7 +460,7 @@ def main():
         photo_id = gals["page"]["items"][0]["id"] if gals and gals["page"]["items"] else ""
         # find the beach photo for the thumbnail test
         beach = next((i for i in gal["page"]["items"] if i["name"] == "beach.jpg"), None) if gal else None
-        thumb_path = os.path.join(WORK, "thumb.bin")
+        thumb_path = os.path.join(work, "thumb.bin")
         start = pc.mark()
         pc.cmd(f'thumb "{beach["id"]}" "{thumb_path}"')
         th = pc.wait(lambda e: e.get("event") in ("thumb", "error"), 8, start)
@@ -582,12 +606,14 @@ def main():
 
         # ------------------------------------------------------------ manual accept / reject / cancel
         section("13. Manual offer handling (accept, reject, cancel)")
-        m_phone_dir = os.path.join(WORK, "m-phone"); m_pc_dir = os.path.join(WORK, "m-pc")
-        m_phone_dest = os.path.join(WORK, "m-phone-inbox"); m_pc_dest = os.path.join(WORK, "m-pc-inbox")
+        m_phone_dir = os.path.join(work, "m-phone"); m_pc_dir = os.path.join(work, "m-pc")
+        m_phone_dest = os.path.join(work, "m-phone-inbox"); m_pc_dest = os.path.join(work, "m-pc-inbox")
         os.makedirs(m_phone_dir); os.makedirs(m_pc_dir)
-        m_phone = java_node("m-phone", m_phone_dir, "Pixel 9", "android", 27834, m_phone_dest, ["--auto-accept"], throttle=12)
-        m_pc = dotnet_node("m-pc", m_pc_dir, "HP ProBook", 27835, m_pc_dest, [])
+        m_phone = None
+        m_pc = None
         try:
+            m_phone = phone_factory("m-phone", m_phone_dir, "Pixel 9", "android", base + 2, m_phone_dest, ["--auto-accept"], 12)
+            m_pc = pc_factory("m-pc", m_pc_dir, "HP ProBook", base + 3, m_pc_dest, [], 0)
             m_pc_id = m_pc.hello()["deviceId"]
             m_phone_id = m_phone.hello()["deviceId"]
             pair_nodes(m_pc, m_phone)
@@ -625,13 +651,51 @@ def main():
             rc3 = m_pc.final_transfer(off3["id"], 8)
             check("receiver reports the cancellation", rc3 and rc3["status"] in ("cancelled", "failed"), rc3)
         finally:
-            m_phone.stop(); m_pc.stop()
+            if m_phone: m_phone.stop()
+            if m_pc: m_pc.stop()
     finally:
-        phone.stop(); pc.stop()
+        if phone: phone.stop()
+        if pc: pc.stop()
+
+
+
+def main():
+    if not any(os.path.isfile(x) for x in (JAR, DLL, SWIFT_BIN)):
+        print("No SWAVO node binaries found. Build at least two of:")
+        print("  " + JAR + "  (cd android && ./gradlew :cli:fatJar)")
+        print("  " + DLL + "  (dotnet build windows/src/Swavo.Cli -c Release)")
+        print("  " + SWIFT_BIN + "  (cd apple && swift build -c release)")
+        sys.exit(2)
+
+    print("SWAVO interop test")
+    print("  java   :", JAVA, "(jar present)" if os.path.isfile(JAR) else "(jar missing)")
+    print("  dotnet :", DOTNET, "(cli present)" if os.path.isfile(DLL) else "(cli missing)")
+    print("  swift  :", SWIFT_BIN, "(present)" if os.path.isfile(SWIFT_BIN) else "(missing)")
+    print("  work   :", WORK)
+
+    wanted = [p.strip() for p in (os.environ.get("SWAVO_PAIRS") or "").split(",") if p.strip()]
+    available = {
+        "kotlin-dotnet": os.path.isfile(JAR) and os.path.isfile(DLL),
+        "swift-dotnet": os.path.isfile(SWIFT_BIN) and os.path.isfile(DLL),
+        "kotlin-swift": os.path.isfile(JAR) and os.path.isfile(SWIFT_BIN),
+        "swift-swift": os.path.isfile(SWIFT_BIN),
+    }
+    selected = [p for p in (wanted or list(available.keys())) if available.get(p)]
+    if not selected:
+        print("No runnable pair. Need two node binaries, or one Swift binary for swift-swift.")
+        sys.exit(2)
+
+    base = 27832
+    for pair in selected:
+        phone_f, pc_f = PAIR_FACTORIES[pair]
+        work = os.path.join(WORK, pair)
+        os.makedirs(work, exist_ok=True)
+        run_suite(pair, phone_f, pc_f, base, work)
+        base += 4
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)
-    print(f"\n{passed}/{total} checks passed")
+    print(f"\n{passed}/{total} checks passed across suites: {', '.join(selected)}")
     if failures:
         print("FAILED:")
         for f in failures:

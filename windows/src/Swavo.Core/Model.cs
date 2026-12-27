@@ -12,7 +12,7 @@ public static class Protocol
     public const int ChunkSize = 128 * 1024;
     public const int MaxFrame = 16 * 1024 * 1024;
     public const string DiscoveryMagic = "swavo-discovery";
-    public const string VersionName = "1.0.0";
+    public const string VersionName = "1.1.0";
 }
 
 public static class Msg

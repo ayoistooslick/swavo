@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+Sources/CSwavoOpenSSL/.openssl-include/
+Package.resolved
+*.dmg
+*.pkg
+*.ipa
+*.xcarchive

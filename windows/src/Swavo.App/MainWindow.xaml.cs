@@ -86,7 +86,7 @@ public partial class MainWindow : Window
     {
         if (!_ready) return;
         StatusText.Text = N.Peers.Count == 0 ? "not paired yet" : Connected != null ? "connected" : "nobody's connected rn.";
-        FootText.Text = string.IsNullOrEmpty(_toast) ? "swavo 1.0.0 · windows · no account, no cloud, nothing to sign up for." : _toast;
+        FootText.Text = string.IsNullOrEmpty(_toast) ? "swavo 1.1.0 · windows · no account, no cloud, nothing to sign up for." : _toast;
         PageHost.Children.Clear();
         switch (_tab)
         {

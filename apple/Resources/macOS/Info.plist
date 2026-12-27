@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>SWAVO</string>
+	<key>CFBundleExecutable</key>
+	<string>SwavoMac</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.swavo.app.mac</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>SWAVO</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>SWAVO - local-first device continuity. MIT licensed.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>SWAVO announces new screenshots from your Desktop to your paired devices. A screenshot is only sent when one of your devices requests it.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>SWAVO MOVE lists and sends files from your Documents folder when you select them on a paired device.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>SWAVO MOVE lists and sends files from your Downloads folder when you select them on a paired device, and saves received files to Downloads/SWAVO by default.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SWAVO lets your paired devices browse photos and videos in your Pictures folder that you choose, and copies items you select with SWAVO MOVE.</string>
+	<key>NSSupportsAutomaticTermination</key>
+	<false/>
+	<key>NSSupportsSuddenTermination</key>
+	<false/>
+</dict>
+</plist>

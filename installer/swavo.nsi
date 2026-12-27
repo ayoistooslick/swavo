@@ -6,7 +6,7 @@
 Unicode true
 
 !define APP_NAME "SWAVO"
-!define APP_VERSION "1.0.0"
+!define APP_VERSION "1.1.0"
 !define APP_PUBLISHER "ayoistooslick"
 !define APP_EXE "Swavo.exe"
 !define APP_ID "app.swavo.windows"

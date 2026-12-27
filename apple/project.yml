@@ -1,0 +1,70 @@
+# XcodeGen specification for the SWAVO iPhone/iPad app and its Share extension.
+# The shared Swift protocol core and SwiftUI views come from the local Swift package in this
+# folder (Package.swift). Generate the Xcode project with:
+#
+#   brew install xcodegen
+#   cd apple && xcodegen generate
+#
+# then open SwavoIOS.xcodeproj. CI runs `xcodegen generate` and builds for the iOS Simulator
+# on every change; device archives / TestFlight need an Apple Developer team (see docs/apple.md).
+name: SwavoIOS
+options:
+  minimumXcodeGenVersion: "2.38.0"
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+
+packages:
+  SwavoApple:
+    path: .
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
+
+targets:
+  SwavoIOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/SwavoIOS
+      - path: Resources/iOS/Assets.xcassets
+        buildPhase: resources
+    dependencies:
+      - package: SwavoApple
+        product: SwavoUI
+      - target: SwavoShare
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: SWAVO
+        PRODUCT_BUNDLE_IDENTIFIER: com.swavo.app
+        INFOPLIST_FILE: Resources/iOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Resources/iOS/SwavoIOS.entitlements
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+        SUPPORTS_MACCATALYST: "NO"
+
+  SwavoShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/SwavoShare
+      - path: Sources/SwavoIOS/ShareInbox.swift
+    settings:
+      base:
+        PRODUCT_NAME: SwavoShare
+        PRODUCT_BUNDLE_IDENTIFIER: com.swavo.app.share
+        INFOPLIST_FILE: Resources/iOS/ShareInfo.plist
+        CODE_SIGN_ENTITLEMENTS: Resources/iOS/SwavoShare.entitlements
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: "NO"
+        SKIP_INSTALL: "YES"
