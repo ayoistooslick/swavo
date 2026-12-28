@@ -3,11 +3,8 @@ on: workflow_call
 jobs:
   windows:
     runs-on: windows-latest
-    env:
-      WINDOWS_PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-      WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
     steps:
       - run: |
-          $pfx = Join-Path $env:RUNNER_TEMP 'swavo.pfx'
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX))
-          & $st sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD /tr $ts /td SHA256 dist\win\Swavo.exe
+          $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
+          $sig = Get-AuthenticodeSignature dist\win\Swavo.exe
+          if ($sig.Status -ne 'Valid') { throw "Invalid Swavo.exe signature: $($sig.Status)" }
