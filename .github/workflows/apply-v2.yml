@@ -1,0 +1,37 @@
+name: apply-v2
+on:
+  push:
+    paths:
+      - '.apply/READY'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the prepared payload
+        run: |
+          set -euo pipefail
+          cat .apply/part-* | tr -d '\n' | base64 -d > /tmp/payload.tar.xz
+          echo "2617fe01113cf3c9a7d4868965225be4d99bb874755ea90ca9b7472e55894ddc  /tmp/payload.tar.xz" | sha256sum -c
+          rm -rf /tmp/payload && mkdir -p /tmp/payload
+          tar -xJf /tmp/payload.tar.xz -C /tmp/payload
+          cp -a /tmp/payload/files/. .
+          for p in /tmp/payload/patches/*.patch; do git apply --whitespace=nowarn "$p"; done
+      - name: Render brand assets
+        run: |
+          set -euo pipefail
+          cd brand
+          npm install --no-audit --no-fund
+          node render.mjs
+          rm -rf node_modules package-lock.json
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          rm -rf .apply
+          git config user.name "swavo-release"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "SWAVO 2.0: design overhaul, brand, Windows signing and docs"
+          git push
