@@ -1,7 +1,27 @@
 name: release
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        default: 'v2.0.0'
+  push:
+    branches: [main]
+    paths:
+      - '.github/release/**'
+permissions:
+  contents: write
 jobs:
-  x:
-    runs-on: ubuntu-latest
-    steps:
-      - run: keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+  android:
+    uses: ./.github/workflows/release-android.yml
+  windows:
+    uses: ./.github/workflows/release-windows.yml
+    secrets: inherit
+  macos:
+    uses: ./.github/workflows/release-macos.yml
+    secrets: inherit
+  publish:
+    needs: [android, windows, macos]
+    uses: ./.github/workflows/release-publish.yml
+    with:
+      tag: ${{ inputs.tag || 'v2.0.0' }}

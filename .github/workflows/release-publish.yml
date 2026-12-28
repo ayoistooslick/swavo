@@ -1,0 +1,38 @@
+name: release-publish
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: swavo-*
+          merge-multiple: true
+          path: out
+      - name: Name the assets and write SHA256SUMS.txt
+        run: |
+          cd out
+          mv app-release.apk SWAVO-Android-2.0.0.apk
+          sha256sum SWAVO-Android-2.0.0.apk SWAVO-Setup-2.0.0.exe SWAVO-2.0.0-macOS-universal.dmg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: main
+          name: SWAVO 2.0.0
+          body_path: docs/release-notes-2.0.0.md
+          draft: false
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            out/SWAVO-Android-2.0.0.apk
+            out/SWAVO-Setup-2.0.0.exe
+            out/SWAVO-2.0.0-macOS-universal.dmg
+            out/SHA256SUMS.txt
