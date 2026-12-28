@@ -1,4 +1,4 @@
-# Known limitations (1.1.0)
+# Known limitations (2.0.0)
 
 The honest list. If something here is a deal-breaker for you, say so in an issue — it's a roadmap input, not
 an excuse.
@@ -52,7 +52,11 @@ an excuse.
 - **Drag-and-drop** works on the main window; dropping onto the tray icon isn't supported.
 - **Explorer context-menu entry** is per-user and only for files (`*`) and folders, not drives or the desktop.
 - **Start with Windows** is a per-user `HKCU\...\Run` entry controlled by the You tab toggle.
-- **Installer is unsigned**, so SmartScreen may warn on first run.
+- **Installer is unsigned in 2.0.0**, so SmartScreen warns on first run. Authenticode signing (including
+  signing `Swavo.exe` before packaging) is wired into the release workflow and activates when
+  `WINDOWS_SIGNING_PFX_BASE64` / `WINDOWS_SIGNING_PFX_PASSWORD` are configured — see
+  [windows-signing.md](windows-signing.md). A new certificate does not instantly clear SmartScreen
+  reputation.
 - **Uninstall keeps your data** in `%LOCALAPPDATA%\SWAVO` so a reinstall keeps your devices paired. Delete
   the folder to wipe it.
 
@@ -124,3 +128,12 @@ an excuse.
   cancel a manually-accepted offer deterministically (protocol logic itself was correct); the Apple TLS peer
   certificate extraction was fixed for the non-optional `sec_certificate_copy_ref` API; `SwavoUI` is now
   exported as a SwiftPM library product so the iOS Xcode project links it.
+
+## 2.0 notes
+
+- The 2.0 visual overhaul (shared design language, dark themes, first-run onboarding) compiles in CI on all
+  platforms, but was not exercised interactively on physical hardware in the build environment. Light/dark
+  appearance, window resizing, text scaling and touch/keyboard behaviour need a manual hardware pass.
+- Real application screenshots are not included in the README yet for the same reason.
+- Windows code signing is prepared in CI but no certificate is stored in the repository; the public 2.0.0
+  installer remains unsigned until external signing credentials are provided.

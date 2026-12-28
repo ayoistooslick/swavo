@@ -1,6 +1,6 @@
 # Installing SWAVO
 
-SWAVO 1.1.0 ships for Android, Windows and macOS as downloads on the
+SWAVO 2.0.0 ships for Android, Windows and macOS as downloads on the
 [releases page](https://github.com/ayoistooslick/swavo/releases). The iPhone/iPad app is built in Xcode or
 through TestFlight with your own Apple Developer team — see [apple.md](apple.md).
 
@@ -10,12 +10,12 @@ Every release includes `SHA256SUMS.txt`. Verify a download before installing:
 # macOS / Linux
 sha256sum -c SHA256SUMS.txt            # or: shasum -a 256 -c SHA256SUMS.txt
 # Windows PowerShell
-Get-FileHash .\SWAVO-Setup-1.1.0.exe -Algorithm SHA256
+Get-FileHash .\SWAVO-Setup-2.0.0.exe -Algorithm SHA256
 ```
 
 ## Android (Android 8.0+, API 26)
 
-Asset: `SWAVO-Android-1.1.0.apk` (signed with the standard Android debug key — installs by sideloading, not
+Asset: `SWAVO-Android-2.0.0.apk` (signed with the standard Android debug key — installs by sideloading, not
 a Play Store build).
 
 1. Download the APK onto the phone or copy it over.
@@ -31,7 +31,7 @@ a Play Store build).
 
 ## Windows (Windows 10 1809+ / 11, x64)
 
-Asset: `SWAVO-Setup-1.1.0.exe` (self-contained WPF app packaged by NSIS; no .NET install needed).
+Asset: `SWAVO-Setup-2.0.0.exe` (self-contained WPF app packaged by NSIS; no .NET install needed).
 
 1. Run the installer. It installs per-user (`%LOCALAPPDATA%\Programs\SWAVO`), so there is no admin prompt.
 2. It adds Start menu and desktop shortcuts, a "Send to phone with SWAVO" right-click entry for files and
@@ -44,10 +44,10 @@ Asset: `SWAVO-Setup-1.1.0.exe` (self-contained WPF app packaged by NSIS; no .NET
 
 ## macOS (macOS 13+, Apple silicon + Intel)
 
-Asset: `SWAVO-1.1.0-macOS-universal.dmg` (universal binary).
+Asset: `SWAVO-2.0.0-macOS-universal.dmg` (universal binary).
 
 1. Open the DMG, drag **SWAVO** to Applications, eject the disk image.
-2. First launch: the public DMG is ad-hoc signed (no Developer ID certificate is available to the project), so
+2. First launch: the public 2.0.0 DMG is ad-hoc signed (no Developer ID certificate is available to the project), so
    Gatekeeper will block a double-click from Finder. **Right-click SWAVO › Open**, or open System Settings ›
    Privacy & Security and use **Open Anyway**. A notarised Developer ID build, when configured with Apple
    secrets in the release workflow, launches without this step.
@@ -85,11 +85,14 @@ There is no public download. To install it:
    the code. Codes are 6 digits, valid for 2 minutes, single use.
 3. The pair is stored on both; they reconnect automatically when they see each other.
 
-## Upgrading from 1.0.0
+## Upgrading from 1.x
 
-The protocol and state formats are unchanged. Install 1.1.0 over 1.0.0 (same signing key on Android, same
-state folder on Windows); existing pairings, history and settings are kept. You can now pair the Android or
-Windows device with macOS (and with iPhone/iPad builds once you sign them).
+The protocol and state formats are unchanged. Install 2.0.0 over 1.0.0 or 1.1.0 (same signing key on Android,
+same state folder on Windows and macOS); existing pairings, history and settings are kept. 1.x and 2.0
+devices remain compatible on protocol v1.
+
+Windows note: 2.0.0 is still unsigned, so SmartScreen warns on first run. See
+[windows-signing.md](windows-signing.md).
 
 ## Uninstall
 

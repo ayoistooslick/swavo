@@ -11,8 +11,8 @@ android {
         applicationId = "app.swavo.android"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "2.0.0"
     }
 
     // The release APK is signed with the standard debug key so it installs directly on a phone.

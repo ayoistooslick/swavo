@@ -1,6 +1,7 @@
 package app.swavo.android
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -13,12 +14,25 @@ import android.widget.Space
 import android.widget.Switch
 import android.widget.TextView
 
-val INK = Color.parseColor("#121212")
-val PAPER = Color.parseColor("#F4EFE6")
-val CARD = Color.parseColor("#FBF8F2")
-val HAIR = Color.parseColor("#E0D8C8")
-val MUTED = Color.parseColor("#6B655C")
-val ORANGE = Color.parseColor("#FF4D1C")
+// SWAVO design tokens. See docs/design.md. MainActivity calls adoptTheme() in onCreate,
+// which flips darkMode before any screen is built.
+var darkMode = false
+
+val INK: Int get() = if (darkMode) Color.parseColor("#F5F0E6") else Color.parseColor("#121212")
+val PAPER: Int get() = if (darkMode) Color.parseColor("#121212") else Color.parseColor("#F4EFE6")
+val CARD: Int get() = if (darkMode) Color.parseColor("#1B1A18") else Color.parseColor("#FBF8F2")
+val RAISED: Int get() = if (darkMode) Color.parseColor("#25231F") else Color.parseColor("#FFFFFF")
+val HAIR: Int get() = if (darkMode) Color.parseColor("#353228") else Color.parseColor("#E0D8C8")
+val MUTED: Int get() = if (darkMode) Color.parseColor("#ADA59A") else Color.parseColor("#6B655C")
+val ORANGE: Int get() = if (darkMode) Color.parseColor("#FF6A3D") else Color.parseColor("#E8471A")
+val ACCENT_TEXT: Int get() = if (darkMode) Color.parseColor("#FF8C69") else Color.parseColor("#B83A12")
+val OK: Int get() = if (darkMode) Color.parseColor("#59CC8C") else Color.parseColor("#1F7A4D")
+val WARN: Int get() = if (darkMode) Color.parseColor("#F2B047") else Color.parseColor("#9A6400")
+val BAD: Int get() = if (darkMode) Color.parseColor("#FA786B") else Color.parseColor("#B3261E")
+
+fun Context.adoptTheme() {
+    darkMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+}
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
@@ -40,29 +54,62 @@ fun Context.label(text: String, size: Float = 15f, color: Int = INK, bold: Boole
         bold -> sans("sans-serif-medium")
         else -> sans()
     }
-    setLineSpacing(0f, 1.18f)
+    setLineSpacing(0f, 1.22f)
 }
 
-fun Context.headline(text: String, size: Float = 26f): TextView = label(text, size, INK, bold = true).apply { typeface = sans("sans-serif-black") }
+fun Context.headline(text: String, size: Float = 28f): TextView = label(text, size, INK, bold = true).apply {
+    typeface = sans("sans-serif-black")
+    setLineSpacing(0f, 1.1f)
+}
 
-fun Context.btn(text: String, primary: Boolean = false, onClick: () -> Unit): TextView = label(text, 14.5f, if (primary) PAPER else INK, bold = true).apply {
+fun Context.lead(text: String): TextView = label(text, 14.5f, MUTED).apply {
+    setPadding(0, dp(4), 0, dp(6))
+}
+
+fun Context.btn(text: String, primary: Boolean = false, onClick: () -> Unit): TextView = label(text, 14f, if (primary) PAPER else INK, bold = true).apply {
     gravity = Gravity.CENTER
-    setPadding(dp(18), dp(11), dp(18), dp(11))
-    background = pill(if (primary) INK else Color.TRANSPARENT, 999, if (primary) 0 else HAIR)
+    setPadding(dp(16), dp(10), dp(16), dp(10))
+    background = pill(if (primary) INK else CARD, 8, if (primary) 0 else HAIR)
     isClickable = true
+    isFocusable = true
     setOnClickListener { onClick() }
 }
 
 fun Context.card(): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
-    setPadding(dp(16), dp(16), dp(16), dp(16))
-    background = pill(CARD, 20, HAIR)
+    setPadding(dp(18), dp(18), dp(18), dp(18))
+    background = pill(CARD, 14, HAIR)
     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
 }
 
 fun Context.hrow(): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
+}
+
+fun Context.stepRow(n: Int, text: String): LinearLayout {
+    val row = hrow()
+    val badge = label("$n", 11.5f, ACCENT_TEXT, bold = true).apply {
+        gravity = Gravity.CENTER
+        background = pill(ORANGE, 999)
+        background?.setAlpha(28)
+    }
+    row.addView(badge, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) })
+    row.addView(label(text, 14f, INK), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    return row
+}
+
+fun Context.emptyState(title: String, detail: String): LinearLayout {
+    val card = card()
+    card.addView(label(title, 16f, INK, bold = true))
+    card.addView(gapV(4))
+    card.addView(label(detail, 13.5f, MUTED))
+    return card
+}
+
+fun Context.statusPill(text: String, color: Int): TextView = label(text, 11.5f, color, bold = true).apply {
+    setPadding(dp(9), dp(4), dp(9), dp(4))
+    background = pill(color, 999).apply { alpha = 36 }
 }
 
 fun Context.input(hint: String, text: String = "", numeric: Boolean = false, mono: Boolean = false): EditText = EditText(this).apply {
@@ -73,8 +120,8 @@ fun Context.input(hint: String, text: String = "", numeric: Boolean = false, mon
     setHintTextColor(MUTED)
     if (numeric) inputType = InputType.TYPE_CLASS_NUMBER
     if (mono) typeface = Typeface.MONOSPACE
-    background = pill(Color.WHITE, 12, HAIR)
-    setPadding(dp(12), dp(10), dp(12), dp(10))
+    background = pill(RAISED, 8, HAIR)
+    setPadding(dp(12), dp(11), dp(12), dp(11))
     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 }
 
@@ -83,7 +130,7 @@ fun Context.toggle(title: String, sub: String?, checked: Boolean, onChange: (Boo
     val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     col.addView(label(title, 15f, INK, bold = true))
     if (sub != null) col.addView(label(sub, 12.5f, MUTED))
-    row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(12) })
     val sw = Switch(this)
     sw.isChecked = checked
     sw.setOnCheckedChangeListener { _, v -> onChange(v) }

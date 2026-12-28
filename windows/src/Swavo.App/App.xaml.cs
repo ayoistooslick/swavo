@@ -137,6 +137,7 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        Ui.ApplyTheme(Ui.SystemPrefersDark());
         State = new AppState();
         _win = new MainWindow(State);
         State.Window = _win;

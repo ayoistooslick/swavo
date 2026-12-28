@@ -1,0 +1,13 @@
+{
+  "name": "swavo-brand",
+  "private": true,
+  "type": "module",
+  "description": "Reproducible SWAVO brand asset renderer",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "png-to-ico": "^3.0.1",
+    "sharp": "^0.33.5"
+  }
+}

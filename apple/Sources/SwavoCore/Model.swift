@@ -9,7 +9,7 @@ public let LISTEN_PORT = 47822
 public let CHUNK_SIZE = 128 * 1024
 public let MAX_FRAME = 16 * 1024 * 1024
 public let DISCOVERY_MAGIC = "swavo-discovery"
-public let VERSION_NAME = "1.1.0"
+public let VERSION_NAME = "2.0.0"
 
 /// Message types on the SWAVO link protocol. Never reuse a number.
 public enum Msg {

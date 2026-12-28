@@ -26,31 +26,44 @@ public struct ClipboardView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
+                PageHeader("Clipboard", "Text, shared both ways — only when you turn it on.")
+
                 Card {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Toggle("Clipboard sync", isOn: syncOn).font(.headline)
-                        Text("Clipboard text is sent only to your paired, connected devices and only when this is on. Short numeric codes and text containing password/OTP/seed words are never sent or accepted.")
-                            .font(.caption).foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Clipboard sync").font(.headline).foregroundColor(Brand.text)
+                                Text(syncOn.wrappedValue ? "On" : "Off")
+                                    .font(.caption).foregroundColor(syncOn.wrappedValue ? Brand.ok : Brand.muted)
+                            }
+                            Spacer()
+                            Toggle("", isOn: syncOn).labelsHidden()
+                        }
+                        Divider().overlay(Brand.line)
+                        Text("Clipboard text is sent only to your paired, connected devices. Short numeric codes and text containing password, OTP or seed words are never sent or accepted.")
+                            .font(.callout).foregroundColor(Brand.muted).lineSpacing(2)
                         Toggle("Keep clipboard history (last 60)", isOn: historyOn).font(.callout)
                         #if os(iOS)
-                        Text("iOS does not let apps watch the clipboard in the background. Use “Send current clipboard” or type below to send; incoming clipboard text is copied to the iOS clipboard automatically while SWAVO is open.")
-                            .font(.caption).foregroundColor(.secondary)
+                        Text("iOS does not let apps watch the clipboard in the background. Use “Send current clipboard” or type below. Incoming text is copied to the iOS clipboard while SWAVO is open.")
+                            .font(.caption).foregroundColor(Brand.muted)
                         #else
-                        Text("While SWAVO is running, new clipboard text is sent automatically when this is on and at least one device is connected.")
-                            .font(.caption).foregroundColor(.secondary)
+                        Text("While SWAVO is running, new clipboard text is sent automatically when sync is on and a device is connected.")
+                            .font(.caption).foregroundColor(Brand.muted)
                         #endif
                     }
                 }
 
                 Card {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("SEND TEXT").font(.caption.weight(.bold)).foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionLabel("Send text")
                         TextEditor(text: $draft)
-                            .frame(minHeight: 70, maxHeight: 120)
+                            .frame(minHeight: 74, maxHeight: 130)
                             .font(.body)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.gray.opacity(0.3)))
-                        HStack {
+                            .padding(6)
+                            .background(RoundedRectangle(cornerRadius: Brand.radiusSmall).fill(Brand.raised))
+                            .overlay(RoundedRectangle(cornerRadius: Brand.radiusSmall).stroke(Brand.line, lineWidth: 1))
+                        HStack(spacing: 8) {
                             Button {
                                 guard let text = app.onReadClipboard?(), !text.isEmpty else {
                                     note = "The clipboard is empty"
@@ -60,6 +73,7 @@ public struct ClipboardView: View {
                             } label: {
                                 Label("Send current clipboard", systemImage: "doc.on.clipboard")
                             }
+                            .buttonStyle(.bordered)
                             Button("Send typed text") {
                                 let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
                                 guard !text.isEmpty else { return }
@@ -71,48 +85,58 @@ public struct ClipboardView: View {
                                 }
                             }
                             .buttonStyle(.borderedProminent)
+                            .tint(Brand.accent)
                             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             Spacer()
                         }
                         .font(.callout)
-                        if let n = note { Text(n).font(.caption).foregroundColor(Brand.warn) }
+                        if let n = note {
+                            StatusBanner(n, color: Brand.warn, symbol: "exclamationmark.triangle.fill")
+                        }
                     }
                 }
 
                 HStack {
-                    Text("HISTORY").font(.caption.weight(.bold)).foregroundColor(.secondary)
+                    SectionLabel("History")
                     Spacer()
                     Button("Clear history") { app.clearClipboardHistory() }
+                        .buttonStyle(.borderless)
                         .font(.caption)
+                        .foregroundColor(Brand.muted)
                         .disabled(app.clips.isEmpty)
                 }
                 if app.clips.isEmpty {
-                    EmptyHint("doc.on.clipboard", "No clipboard items",
-                              "Clipboard items you send or receive appear here with their direction and source.")
+                    Card {
+                        EmptyHint("doc.on.clipboard", "No clipboard items",
+                                  "Text you send or receive appears here with its direction and source.")
+                    }
                 } else {
                     ForEach(app.clips, id: \.id) { c in
                         Card {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 6) {
                                 HStack(spacing: 6) {
                                     Image(systemName: c.direction == "in" ? "arrow.down.left.circle.fill" : "arrow.up.right.circle.fill")
-                                        .foregroundColor(c.direction == "in" ? Brand.ok : Brand.accent)
+                                        .foregroundColor(c.direction == "in" ? Brand.ok : Brand.accentText)
                                     Text(c.direction == "in" ? "From \(c.from)" : "Sent from this device")
-                                        .font(.caption.weight(.semibold))
+                                        .font(.caption.weight(.semibold)).foregroundColor(Brand.text)
                                     Spacer()
-                                    Text(fmtTime(c.ts)).font(.caption2).foregroundColor(.secondary)
+                                    Text(fmtTime(c.ts)).font(.caption2).foregroundColor(Brand.muted)
                                     Button("Copy") {
                                         app.onCopyText?(c.text)
                                         note = "Copied"
                                     }
+                                    .buttonStyle(.borderless)
                                     .font(.caption)
+                                    .foregroundColor(Brand.accentText)
                                 }
-                                Text(c.text).font(.callout).lineLimit(4)
+                                Text(c.text).font(.callout).foregroundColor(Brand.text).lineLimit(4)
                             }
                         }
                     }
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Brand.pagePad)
+            .padding(.vertical, 18)
         }
     }
 }

@@ -45,7 +45,7 @@ out when the link returns.
 | iPhone gallery sizes show "—" | PhotoKit does not give original byte sizes without exporting | Expected; sizes fill in after the item is pulled. |
 | Thumbnails slow | Large libraries, thumbnails are generated on request | Narrow with search or scroll more. |
 | Screenshot never announced | macOS Desktop access missing, Android media permission missing, or filename not `Screenshot*` | macOS: System Settings › Privacy & Security › Files & Folders (or Full Disk Access) for SWAVO. Android: allow Photos/videos and keep the service running. iPhone/iPad: allow Photos; screenshots are recognised in the photo library. |
-| SWAVO MOVE lists nothing on Windows | Windows is a MOVE *client* in 1.1 | Use SWAVO MOVE on the Windows app to pull from an Android, macOS or iPhone/iPad device. |
+| SWAVO MOVE lists nothing on Windows | Windows is a MOVE *client* in 2.0 | Use SWAVO MOVE on the Windows app to pull from an Android, macOS or iPhone/iPad device. |
 | MOVE items land in wrong place | Categories come from the sending device | Look under `<destination>/Photos`, `/Videos`, `/Documents`, `/Downloads`, `/Audio recordings`, `/Music`, `/Contacts`. |
 
 ## macOS
@@ -74,7 +74,7 @@ out when the link returns.
 |---|---|---|
 | APK will not install | Android < 8.0, or "install unknown apps" blocked for the browser/Files app | Allow installs from that source; check Android version. |
 | Play Protect warns about the APK | Signed with the Android debug key | Expected for a GitHub sideload build; tap Install anyway. |
-| Windows installer did not add the right-click entry | Only registered for files (`*`) and folders, per user | Re-run `SWAVO-Setup-1.1.0.exe`. |
+| Windows installer did not add the right-click entry | Only registered for files (`*`) and folders, per user | Re-run `SWAVO-Setup-2.0.0.exe`. |
 | Upgrading keeps old pairings | By design — state is preserved across versions | Nothing to fix. To start clean, remove the state folder (`%LOCALAPPDATA%\SWAVO`, `~/Library/Application Support/SWAVO`, or clear app storage on Android/iOS). |
 
 Still stuck? Open an issue with the platform, OS version, what the Transfers/Devices screens show, and — if

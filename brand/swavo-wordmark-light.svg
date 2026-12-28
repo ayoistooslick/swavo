@@ -1,13 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" width="640" height="200" role="img" aria-label="SWAVO">
-  <!-- SWAVO wordmark, light background. The "SW" is one continuous signature stroke; "avo" is drawn, not typeset. -->
-  <g fill="none" stroke="#121212" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke-width="20" d="M164 52 C136 34 82 40 74 74 C68 102 138 96 148 124 C156 148 112 164 72 154 C110 172 166 166 196 140 C206 130 212 100 214 58 C222 92 228 126 234 152 C240 128 248 100 254 82 C260 100 266 128 272 150 C280 120 288 84 294 52 C304 62 316 66 332 62"/>
-    <g stroke-width="18">
-      <circle cx="400" cy="124" r="30"/>
-      <path d="M430 94 V154"/>
-      <path d="M452 94 L476 154 L500 94"/>
-      <circle cx="558" cy="124" r="30"/>
-    </g>
+  <!-- SWAVO wordmark for light surfaces. The signature SW and the drawn AVO share one stroke
+       weight (16), one cap height (y 56), one baseline (y 150) and tight optical spacing. -->
+  <g fill="none" stroke="#121212" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" transform="translate(30 0)">
+    <!-- SW signature: one continuous geometric stroke -->
+    <path d="M104 70 C98 56 78 52 62 56 C42 62 38 82 56 92 L82 102 C104 110 106 132 86 144 C70 152 48 148 38 136"/>
+    <path d="M126 56 L148 150 L172 76 L196 150 L218 56"/>
+    <!-- AVO: drawn letterforms, matched height and weight -->
+    <path d="M250 150 L286 56 L322 150"/>
+    <path d="M262 116 H310"/>
+    <path d="M338 56 L372 150 L406 56"/>
+    <circle cx="472" cy="103" r="47"/>
   </g>
-  <circle cx="604" cy="148" r="8" fill="#FF4D1C"/>
+  <circle cx="570" cy="148" r="8" fill="#FF4D1C"/>
 </svg>

@@ -18,33 +18,62 @@ public struct GalleryView: View {
     public init() {}
 
     private var peers: [PeerRecord] { app.peers }
-    private let columns = [GridItem(.adaptive(minimum: 118), spacing: 10)]
+    private let columns = [GridItem(.adaptive(minimum: 124), spacing: 12)]
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                peerPicker
-                HStack {
-                    TextField("Search by name", text: $query)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { load(reset: true) }
-                    Button {
-                        load(reset: true)
-                    } label: {
-                        Label("Search", systemImage: "magnifyingglass")
+            VStack(alignment: .leading, spacing: 16) {
+                PageHeader("Gallery", "Browse a paired device's photos and videos. Nothing is downloaded until you pick it.")
+
+                if peers.isEmpty {
+                    Card {
+                        EmptyHint("photo.on.rectangle", "Pair a device first",
+                                  "Open Devices to pair your phone, Mac or PC. Then its photos show up here.")
                     }
-                    .disabled(peerId.isEmpty || loading)
-                }
-                if let e = errorText { Text(e).font(.callout).foregroundColor(Brand.bad) }
-                if let n = note { Text(n).font(.callout).foregroundColor(Brand.accent) }
-                if loading && items.isEmpty {
-                    ProgressView("Loading gallery…").frame(maxWidth: .infinity).padding()
-                } else if items.isEmpty {
-                    EmptyHint("photo.on.rectangle", "No gallery items",
-                              "Pick a connected device, then search. The device decides which photos and videos it shares and can ask for permission first.")
                 } else {
-                    Text("\(items.count) of \(total) item(s)").font(.caption).foregroundColor(.secondary)
-                    LazyVGrid(columns: columns, spacing: 10) {
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
+                            peerPicker
+                            HStack(spacing: 8) {
+                                TextField("Search by name", text: $query)
+                                    .textFieldStyle(.roundedBorder)
+                                    .onSubmit { load(reset: true) }
+                                Button {
+                                    load(reset: true)
+                                } label: {
+                                    Label("Search", systemImage: "magnifyingglass")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(Brand.accent)
+                                .disabled(peerId.isEmpty || loading)
+                            }
+                        }
+                    }
+                }
+                if let e = errorText { StatusBanner(e, color: Brand.bad, symbol: "exclamationmark.triangle.fill") }
+                if let n = note { StatusBanner(n, color: Brand.ok, symbol: "checkmark.circle.fill") }
+
+                if loading && items.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Loading gallery…").font(.callout).foregroundColor(Brand.muted)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 28)
+                } else if items.isEmpty && !peers.isEmpty {
+                    Card {
+                        EmptyHint("photo.on.rectangle", "No gallery items",
+                                  "Choose a connected device and search. The device decides which photos it shares and can ask for permission first.")
+                    }
+                } else if !items.isEmpty {
+                    HStack {
+                        Text("\(items.count) of \(total) \(total == 1 ? "item" : "items")")
+                            .font(.caption).foregroundColor(Brand.muted)
+                        Spacer()
+                        if !selected.isEmpty {
+                            Text("\(selected.count) selected").font(.caption.weight(.semibold)).foregroundColor(Brand.accentText)
+                        }
+                    }
+                    LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(items, id: \.id) { item in
                             GalleryCell(item: item, thumb: thumbs[item.id], selected: selected.contains(item.id))
                                 .onTapGesture {
@@ -56,28 +85,35 @@ public struct GalleryView: View {
                     if items.count < total {
                         Button("Load more") { load(reset: false) }
                             .frame(maxWidth: .infinity)
+                            .buttonStyle(.bordered)
                     }
-                    HStack {
-                        Button {
-                            let ids = items.map { $0.id }.filter { selected.contains($0) }
-                            note = nil
-                            app.pullGallery(peerId: peerId, ids: ids) { tid in
-                                note = tid != nil ? "Requested \(ids.count) item(s). They arrive in Transfers." : "Could not start the transfer"
-                                if tid != nil { selected = [] }
+                    Card {
+                        HStack(spacing: 10) {
+                            Button {
+                                let ids = items.map { $0.id }.filter { selected.contains($0) }
+                                note = nil
+                                app.pullGallery(peerId: peerId, ids: ids) { tid in
+                                    note = tid != nil ? "Requested \(ids.count) \(ids.count == 1 ? "item" : "items"). They arrive in Transfers." : "Could not start the transfer"
+                                    if tid != nil { selected = [] }
+                                }
+                            } label: {
+                                Label("Pull selected (\(selected.count))", systemImage: "arrow.down.to.line")
                             }
-                        } label: {
-                            Label("Pull selected (\(selected.count))", systemImage: "arrow.down.to.line")
+                            .buttonStyle(.borderedProminent)
+                            .tint(Brand.accent)
+                            .disabled(selected.isEmpty || peerId.isEmpty)
+                            Spacer()
+                            Button("Clear selection") { selected = [] }
+                                .buttonStyle(.bordered)
+                                .disabled(selected.isEmpty)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(selected.isEmpty || peerId.isEmpty)
-                        Spacer()
-                        Button("Clear selection") { selected = [] }.disabled(selected.isEmpty)
                     }
                 }
 
                 screenshotNotices
             }
-            .padding(16)
+            .padding(.horizontal, Brand.pagePad)
+            .padding(.vertical, 18)
         }
         .onAppear { ensurePeer() }
         .onChange(of: app.peers.count) { _ in ensurePeer() }
@@ -85,43 +121,43 @@ public struct GalleryView: View {
 
     private var peerPicker: some View {
         Group {
-            if peers.isEmpty {
-                Text("Pair a device first (Devices tab).").font(.callout).foregroundColor(.secondary)
-            } else {
-                Picker("Browse gallery on", selection: $peerId) {
-                    Text("Choose device…").tag("")
-                    ForEach(peers, id: \.deviceId) { p in
-                        Text("\(p.name) (\(p.platform))").tag(p.deviceId)
-                    }
+            Picker("Browse gallery on", selection: $peerId) {
+                Text("Choose device…").tag("")
+                ForEach(peers, id: \.deviceId) { p in
+                    Text("\(p.name) (\(p.platform))").tag(p.deviceId)
                 }
-                .onChange(of: peerId) { v in
-                    if !v.isEmpty { load(reset: true) }
-                }
+            }
+            .onChange(of: peerId) { v in
+                if !v.isEmpty { load(reset: true) }
             }
         }
     }
 
     private var screenshotNotices: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("SCREENSHOTS ANNOUNCED BY YOUR DEVICES").font(.caption.weight(.bold)).foregroundColor(.secondary)
+            SectionLabel("Screenshots announced by your devices")
             if app.screenshots.isEmpty {
-                Text("When a paired phone or computer takes a screenshot, it announces it here. You decide whether to request it.")
-                    .font(.caption).foregroundColor(.secondary)
+                Card {
+                    EmptyHint("camera.viewfinder", "No screenshots announced",
+                              "When a paired phone or computer takes a screenshot, it announces it here. You decide whether to request it.")
+                }
             } else {
                 ForEach(app.screenshots) { ev in
                     Card {
-                        HStack(spacing: 8) {
-                            Image(systemName: "camera.viewfinder").foregroundColor(Brand.accent)
+                        HStack(spacing: 10) {
+                            Image(systemName: "camera.viewfinder").foregroundColor(Brand.accentText)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(ev.notice.name).font(.callout)
+                                Text(ev.notice.name).font(.callout).foregroundColor(Brand.text)
                                 Text("\(ev.peerName) · \(fmtBytes(ev.notice.size)) · \(fmtTime(ev.notice.mtime))")
-                                    .font(.caption2).foregroundColor(.secondary)
+                                    .font(.caption2).foregroundColor(Brand.muted)
                             }
-                            Spacer()
+                            Spacer(minLength: 8)
                             Button("Request") {
                                 let tid = app.requestScreenshot(peerId: ev.peerId, notice: ev.notice)
                                 note = tid != nil ? "Screenshot requested. It arrives in Transfers and the Screenshots folder." : "Could not request the screenshot"
                             }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Brand.accent)
                         }
                     }
                 }
@@ -173,17 +209,18 @@ struct GalleryCell: View {
     let selected: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.16))
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Brand.line.opacity(0.55))
                 if let d = thumb, let img = swavoImage(d) {
                     img.resizable().scaledToFill().clipped()
                 } else {
                     Image(systemName: item.kind == "video" ? "video" : "photo")
-                        .font(.title2).foregroundColor(.secondary)
+                        .font(.title2).foregroundColor(Brand.muted)
                 }
                 if item.kind == "video" {
-                    Image(systemName: "play.circle.fill").font(.title2).foregroundColor(.white.opacity(0.9))
+                    Image(systemName: "play.circle.fill").font(.title2).foregroundColor(.white.opacity(0.92))
+                        .shadow(color: .black.opacity(0.35), radius: 2)
                 }
                 if selected {
                     Image(systemName: "checkmark.circle.fill")
@@ -191,15 +228,16 @@ struct GalleryCell: View {
                         .padding(4)
                         .background(Circle().fill(Color.white))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(4)
+                        .padding(5)
                 }
             }
-            .frame(height: 110)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Brand.accent : Color.clear, lineWidth: 2))
-            Text(item.name).font(.caption2).lineLimit(1)
+            .frame(height: 112)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(selected ? Brand.accent : Brand.line, lineWidth: selected ? 2 : 1))
+            Text(item.name).font(.caption2.weight(.medium)).foregroundColor(Brand.text).lineLimit(1)
             Text(item.size > 0 ? fmtBytes(item.size) : (item.kind == "video" ? "video" : "photo"))
-                .font(.caption2).foregroundColor(.secondary)
+                .font(.caption2).foregroundColor(Brand.muted)
         }
     }
 }

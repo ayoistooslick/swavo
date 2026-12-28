@@ -74,6 +74,7 @@ class MainActivity : Activity(), NodeListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        adoptTheme()
         node = Swavo.node(this)
         clipboard = getSystemService(ClipboardManager::class.java)
         setContentView(buildRoot())
@@ -128,23 +129,27 @@ class MainActivity : Activity(), NodeListener {
         }
         val header = hrow().apply { setPadding(dp(20), dp(6), dp(20), dp(6)) }
         header.addView(ImageView(this).apply {
-            setImageResource(R.drawable.swavo_wordmark)
+            setImageResource(if (darkMode) R.drawable.swavo_wordmark_dark else R.drawable.swavo_wordmark)
             adjustViewBounds = true
             layoutParams = LinearLayout.LayoutParams(dp(128), dp(40))
         })
         header.addView(gapH())
-        statusLabel = label("…", 12f, MUTED).apply { gravity = Gravity.END }
+        statusLabel = label("…", 11.5f, MUTED, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            background = pill(CARD, 999, HAIR)
+        }
         header.addView(statusLabel)
         root.addView(header)
 
         val tabRow = hrow().apply {
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
-        val names = listOf("home" to "home", "move" to "move", "send" to "send", "you" to "you")
+        val names = listOf("home" to "Home", "move" to "Move", "send" to "Send", "you" to "You")
         for ((id, text) in names) {
-            val t = label(text, 14f, MUTED, bold = true).apply {
+            val t = label(text, 13.5f, MUTED, bold = true).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(8), dp(9), dp(8), dp(9))
+                setPadding(dp(6), dp(9), dp(6), dp(9))
                 setOnClickListener { select(id) }
             }
             t.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -153,6 +158,7 @@ class MainActivity : Activity(), NodeListener {
             tabs[id] = t
             tabRow.addView(t)
         }
+        styleTabs("home")
         root.addView(tabRow)
 
         content = FrameLayout(this)
@@ -160,12 +166,16 @@ class MainActivity : Activity(), NodeListener {
         return root
     }
 
+    private fun styleTabs(selected: String) {
+        for ((k, v) in tabs) {
+            v.setTextColor(if (k == selected) PAPER else MUTED)
+            v.background = if (k == selected) pill(INK, 999) else null
+        }
+    }
+
     private fun select(id: String) {
         tab = id
-        for ((k, v) in tabs) {
-            v.setTextColor(if (k == id) PAPER else MUTED)
-            v.background = if (k == id) pill(INK, 999) else null
-        }
+        styleTabs(id)
         if (id == "move") loadMoveCategories()
         if (id == "send" || id == "you") loadPcAccounts()
         render()
@@ -174,9 +184,9 @@ class MainActivity : Activity(), NodeListener {
     private fun render() {
         if (!active) return
         statusLabel.text = when {
-            node.peers.isEmpty() -> "not paired yet"
-            node.peers.any { node.isConnected(it.deviceId) } -> "connected"
-            else -> "nobody's connected rn."
+            node.peers.isEmpty() -> "Not paired yet"
+            node.peers.any { node.isConnected(it.deviceId) } -> "Connected"
+            else -> "Offline"
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(PAPER) }
         val col = LinearLayout(this).apply {
@@ -198,8 +208,9 @@ class MainActivity : Activity(), NodeListener {
 
     private fun firstConnected(): PeerRecord? = node.peers.firstOrNull { node.isConnected(it.deviceId) }
 
-    private fun section(text: String): TextView = label(text, 12.5f, MUTED, bold = true).apply {
-        setPadding(0, dp(6), 0, dp(8))
+    private fun section(text: String): TextView = label(text.uppercase(), 11.5f, MUTED, bold = true).apply {
+        setPadding(0, dp(8), 0, dp(8))
+        letterSpacing = 0.08f
     }
 
     // ------------------------------------------------------------------ home
@@ -207,26 +218,35 @@ class MainActivity : Activity(), NodeListener {
     private fun renderHome(c: LinearLayout) {
         val peers = node.peers.toList()
         if (peers.isEmpty()) {
-            c.addView(headline("let's get these two talking."))
-            c.addView(gapV(8))
-            c.addView(label("same wi-fi. swavo open on both. that's the whole setup.", 15f, MUTED))
-            c.addView(gapV(18))
+            c.addView(headline("Your phone, on your PC."))
+            c.addView(lead("Pair once on your Wi-Fi. SWAVO finds the other device and reconnects on its own. No account, no cloud."))
+            c.addView(gapV(14))
+            val hero = card()
+            hero.addView(label("Bring your devices together", 16f, INK, bold = true))
+            hero.addView(gapV(10))
+            hero.addView(stepRow(1, "Open SWAVO on both devices on the same Wi-Fi network."))
+            hero.addView(gapV(8))
+            hero.addView(stepRow(2, "Show a pairing code here. A six-digit code appears."))
+            hero.addView(gapV(8))
+            hero.addView(stepRow(3, "Type the code on the other device. Both say paired."))
+            c.addView(hero)
+            c.addView(gapV(4))
         }
         val session = pairing
         val pairCard = card()
         if (session != null && !session.expired()) {
-            pairCard.addView(label("type this on the other device", 13f, MUTED, bold = true))
+            pairCard.addView(label("PAIRING MODE IS ON", 11.5f, MUTED, bold = true).apply { letterSpacing = 0.08f })
             pairCard.addView(gapV(6))
             pairCard.addView(label(session.code.chunked(3).joinToString(" "), 42f, INK, bold = true, mono = true))
-            pairCard.addView(label("it stops working in two minutes.", 13f, MUTED))
+            pairCard.addView(label("Single use. It stops working after two minutes.", 13f, MUTED))
             pairCard.addView(gapV(12))
-            pairCard.addView(btn("cancel") { io.execute { node.cancelPairing() } })
+            pairCard.addView(btn("Cancel pairing") { io.execute { node.cancelPairing() } })
         } else {
-            pairCard.addView(label("got a pc that needs this phone's stuff?", 15.5f, INK, bold = true))
+            pairCard.addView(label("Pair another device", 16f, INK, bold = true))
             pairCard.addView(gapV(6))
-            pairCard.addView(label("show a code here, type it in on the pc.", 13.5f, MUTED))
+            pairCard.addView(label("Show a code here and type it on the other device.", 13.5f, MUTED))
             pairCard.addView(gapV(12))
-            pairCard.addView(btn("show a pairing code", true) {
+            pairCard.addView(btn("Show pairing code", true) {
                 io.execute { runCatching { node.startPairing() } }
             })
         }
@@ -234,9 +254,9 @@ class MainActivity : Activity(), NodeListener {
 
         val joinable = nearby.filter { !it.paired && it.pairingSession != null }
         if (peers.isEmpty() || joinable.isNotEmpty() || nearby.isNotEmpty()) {
-            c.addView(section("in range"))
+            c.addView(section("Nearby"))
             if (nearby.isEmpty()) {
-                c.addView(label("nobody's in range yet. give it a few seconds. same wi-fi helps.", 14f, MUTED))
+                c.addView(emptyState("No devices found yet", "Open SWAVO on another device on the same Wi-Fi. Devices announce themselves on UDP 47821 — give it a few seconds."))
             }
             for (d in nearby) {
                 val row = card()
@@ -254,16 +274,16 @@ class MainActivity : Activity(), NodeListener {
         }
 
         if (peers.isNotEmpty()) {
-            c.addView(section("paired"))
+            c.addView(section("Paired devices"))
             for (p in peers) {
                 val connected = node.isConnected(p.deviceId)
                 val card = card()
                 val h = hrow()
-                val dot = View(this).apply { background = pill(if (connected) ORANGE else PAPER, 999, if (connected) 0 else HAIR) }
+                val dot = View(this).apply { background = pill(if (connected) OK else PAPER, 999, if (connected) 0 else HAIR) }
                 h.addView(dot, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(10) })
                 val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 col.addView(label(p.name, 16.5f, INK, bold = true))
-                col.addView(label(if (connected) "connected · ${p.platform}" else "offline — comes back when it can · seen ${agoLabel(p.lastSeen)}", 12.5f, MUTED))
+                col.addView(label(if (connected) "Connected · ${p.platform}" else "Offline — reconnects when it can · seen ${agoLabel(p.lastSeen)}", 12.5f, MUTED))
                 h.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 card.addView(h)
                 card.addView(gapV(8))
@@ -271,10 +291,10 @@ class MainActivity : Activity(), NodeListener {
                 card.addView(gapV(12))
                 val row = hrow()
                 if (!connected) {
-                    row.addView(btn("try now") { io.execute { node.connectPeer(p.deviceId) } })
+                    row.addView(btn("Connect") { io.execute { node.connectPeer(p.deviceId) } })
                     row.addView(gapH())
                 }
-                row.addView(btn("forget this device") {
+                row.addView(btn("Revoke access") {
                     io.execute {
                         node.revokePeer(p.deviceId)
                         refresh()
@@ -324,19 +344,19 @@ class MainActivity : Activity(), NodeListener {
     }
 
     private fun renderMove(c: LinearLayout) {
-        c.addView(headline("swavo move"))
+        c.addView(headline("SWAVO MOVE"))
         c.addView(gapV(8))
-        c.addView(label("what's on this phone, ready to come with you. your pc picks from this list — nothing leaves until you choose it there.", 14.5f, MUTED))
+        c.addView(lead("What is on this phone, ready to come with you. Your other device picks from this list — nothing leaves until you choose it there."))
         c.addView(gapV(16))
         val peer = firstConnected()
         if (peer == null) {
             val note = card()
-            note.addView(label("nobody's connected rn.", 15.5f, INK, bold = true))
+            note.addView(label("No device connected", 15.5f, INK, bold = true))
             note.addView(gapV(4))
             note.addView(label("open swavo on your pc and connect, then the move screen on the pc wakes up with these lists.", 13.5f, MUTED))
             c.addView(note)
         } else {
-            c.addView(label("${peer.name} is connected and can see this list now.", 13.5f, ORANGE, bold = true))
+            c.addView(label("${peer.name} is connected and can see this list now.", 13.5f, ACCENT_TEXT, bold = true))
             c.addView(gapV(12))
         }
         val cats = moveCats
@@ -368,12 +388,12 @@ class MainActivity : Activity(), NodeListener {
         val peer = firstConnected()
         if (peer == null) {
             val note = card()
-            note.addView(label("nobody's connected rn.", 15.5f, INK, bold = true))
+            note.addView(label("No device connected", 15.5f, INK, bold = true))
             note.addView(gapV(4))
             note.addView(label("pair a pc on the home tab, or wait for it to come back. then everything here starts working.", 13.5f, MUTED))
             c.addView(note)
         } else {
-            c.addView(label("sending to ${peer.name}.", 13.5f, ORANGE, bold = true))
+            c.addView(label("Sending to ${peer.name}.", 13.5f, ACCENT_TEXT, bold = true))
         }
         c.addView(gapV(12))
 
@@ -434,7 +454,7 @@ class MainActivity : Activity(), NodeListener {
         val head = hrow()
         val dir = if (t.direction == "out") "to ${t.peerName}" else "from ${t.peerName}"
         head.addView(label("${t.kind} · $dir", 12.5f, MUTED, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(label(statusWord(t), 12.5f, if (t.status == TransferStatus.FAILED) ORANGE else MUTED, bold = true))
+        head.addView(label(statusWord(t), 12.5f, if (t.status == TransferStatus.FAILED) BAD else MUTED, bold = true))
         card.addView(head)
         card.addView(gapV(6))
         val names = t.items.take(2).joinToString(", ") { it.name } + if (t.items.size > 2) " +${t.items.size - 2} more" else ""
@@ -453,7 +473,7 @@ class MainActivity : Activity(), NodeListener {
         }
         if (t.error.isNotBlank()) {
             card.addView(gapV(4))
-            card.addView(label(t.error, 12.5f, ORANGE))
+            card.addView(label(t.error, 12.5f, BAD))
         }
         val canCancel = t.status == TransferStatus.ACTIVE || t.status == TransferStatus.QUEUED || t.status == TransferStatus.PAUSED
         val canRetry = t.status == TransferStatus.FAILED || t.status == TransferStatus.CANCELLED || t.status == TransferStatus.PARTIAL || (t.status == TransferStatus.DONE && t.failedCount > 0)
@@ -537,7 +557,7 @@ class MainActivity : Activity(), NodeListener {
     }
 
     private fun renderYou(c: LinearLayout) {
-        c.addView(headline("you"))
+        c.addView(headline("Settings"))
 
         val nameCard = card()
         nameCard.addView(label("this device", 12.5f, MUTED, bold = true))
@@ -626,7 +646,7 @@ class MainActivity : Activity(), NodeListener {
         bg.addView(btn("battery settings") { openBatterySettings() })
         c.addView(bg)
 
-        c.addView(label("swavo $VERSION_NAME · android · no account, no cloud, nothing to sign up for.", 12.5f, MUTED).apply { setPadding(0, dp(4), 0, 0) })
+        c.addView(label("SWAVO $VERSION_NAME · Android · No account, no cloud, nothing to sign up for.", 12.5f, MUTED).apply { setPadding(0, dp(4), 0, 0) })
     }
 
     private fun openBatterySettings() {

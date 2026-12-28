@@ -1,5 +1,51 @@
 # Changelog
 
+## 2.0.0 — 2026-12-28
+
+A complete product design, UX, brand and release-engineering overhaul. Protocol v1, security, state formats
+and every existing feature are preserved; 1.x and 2.0 devices stay compatible. Full notes:
+`docs/release-notes-2.0.0.md`.
+
+### Added
+
+- **Redrawn SW signature and wordmark**: one consistent 16-unit stroke weight, matched cap height and
+  baseline across SW and AVO, tight optical spacing, standalone SW symbol and app icon. Updated light/dark
+  wordmarks, symbols, banners, app icon, round icon and monochrome status mark in `brand/`; `render.mjs` now
+  also copies every generated asset into the Android, Windows, iOS and SwiftUI resources.
+- **Shared design language** (`docs/design.md`): warm paper/ink palette with one orange signal colour,
+  adaptive light/dark tokens, 4 px spacing grid, 14 px cards, hairline borders, native typography and
+  platform icon sets.
+- **SwiftUI redesign** (macOS + iOS): sidebar with brand header and connection footer, adaptive themes, page
+  headers, first-run onboarding with three pairing steps, redesigned devices, transfers, gallery, MOVE,
+  clipboard and settings screens, consistent empty/loading/error states.
+- **WPF redesign** (Windows): left sidebar layout with wordmark, grouped navigation, tip and live status
+  footer; system light/dark theme support at launch; new button, input, card and typography tokens; first-run
+  onboarding; clearer empty states and error colours.
+- **Android redesign**: system dark theme support, redesigned tab bar and status pill, onboarding hero,
+  section labels and updated controls/typography on the shared tokens, plus a dark wordmark drawable.
+- **Windows installer metadata and signing support**: NSIS product/file metadata, branded welcome page,
+  InstallLocation/QuietUninstallString, metadata checks in CI and release, and optional Authenticode signing
+  of both `Swavo.exe` and the installer through repository secrets, verified with
+  `Get-AuthenticodeSignature`. Documented in `docs/windows-signing.md`; no certificate is committed.
+- **README rebuilt** around the new banner, download table, pairing/transfer walkthroughs, privacy,
+  requirements, installation, developer setup, architecture, testing, limitations, roadmap and contributing.
+- New `docs/release-notes-2.0.0.md`.
+
+### Changed
+
+- Version 2.0.0 everywhere: Android versionName 2.0.0 / versionCode 3, Windows assemblies 2.0.0.0, macOS/iOS
+  marketing version 2.0.0 build 3, installer `SWAVO-Setup-2.0.0.exe`, APK `SWAVO-Android-2.0.0.apk`, DMG
+  `SWAVO-2.0.0-macOS-universal.dmg`, release tag `v2.0.0`.
+- `brand/render.mjs` requires its dependencies via `brand/package.json` (`cd brand && npm install && node render.mjs`).
+
+### Not verified
+
+- GUIs were compiled and packaged in CI but not clicked through on physical Android, Windows, macOS, iPhone
+  or iPad hardware; theme switching, resize, text scaling and touch/keyboard interaction need a manual pass.
+- No genuine application screenshots were produced; the README uses real brand artwork only.
+- Windows installer is unsigned until real signing credentials are configured; SmartScreen will warn on
+  2.0.0. macOS remains ad-hoc signed and iOS has no public build without Apple Developer credentials.
+
 ## 1.1.0 — 2026-12-27
 
 Adds macOS, iPhone and iPad to the ecosystem. Protocol v1 is unchanged; Android 1.0↔1.1 and Windows

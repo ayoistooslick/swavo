@@ -86,7 +86,7 @@ public partial class MainWindow : Window
     {
         if (!_ready) return;
         StatusText.Text = N.Peers.Count == 0 ? "not paired yet" : Connected != null ? "connected" : "nobody's connected rn.";
-        FootText.Text = string.IsNullOrEmpty(_toast) ? "swavo 1.1.0 · windows · no account, no cloud, nothing to sign up for." : _toast;
+        FootText.Text = string.IsNullOrEmpty(_toast) ? $"SWAVO {Protocol.VersionName} · Windows · No account, no cloud, nothing to sign up for." : _toast;
         PageHost.Children.Clear();
         switch (_tab)
         {
@@ -167,9 +167,16 @@ public partial class MainWindow : Window
         var peers = N.Peers.ToList();
         if (peers.Count == 0)
         {
-            PageHost.Children.Add(Ui.Head("let's get these two talking."));
-            PageHost.Children.Add(Ui.T("same wi-fi. swavo open on both. that's the whole setup.", 15, Ui.Muted));
+            PageHost.Children.Add(Ui.Head("Your phone, on your PC."));
+            PageHost.Children.Add(Ui.Lead("Pair once on your Wi-Fi. SWAVO finds the other device and reconnects on its own. No account, no cloud."));
             PageHost.Children.Add(Ui.Gap(14));
+            PageHost.Children.Add(Ui.Card(Ui.V(
+                Ui.T("Bring your devices together", 17, Ui.Ink, bold: true),
+                Ui.T("1  Open SWAVO on both devices on the same Wi-Fi network.", 13.5, Ui.Ink),
+                Ui.T("2  Show a pairing code here. A six-digit code appears.", 13.5, Ui.Ink),
+                Ui.T("3  Type the code on the other device. Both say paired.", 13.5, Ui.Ink)
+            )));
+            PageHost.Children.Add(Ui.Gap(6));
         }
 
         var session = _pairing ?? N.CurrentPairing;
@@ -178,21 +185,23 @@ public partial class MainWindow : Window
             _pairing = session;
             var code = session.Code.Length == 6 ? session.Code.Substring(0, 3) + " " + session.Code.Substring(3) : session.Code;
             PageHost.Children.Add(Ui.Card(Ui.V(
-                Ui.Section("type this on the phone"),
+                Ui.Section("Pairing mode is on · type this on the other device"),
                 Ui.T(code, 42, Ui.Ink, bold: true, mono: true),
-                Ui.Tiny("it stops working in two minutes."),
+                Ui.Tiny("Single use. It stops working after two minutes."),
                 Ui.Gap(10),
-                Ui.Btn("cancel", false, () => Run(() => N.CancelPairing()))
+                Ui.Btn("Cancel pairing", false, () => Run(() => N.CancelPairing()))
             )));
         }
         else
         {
             PageHost.Children.Add(Ui.Card(Ui.V(
-                Ui.T("got a phone that needs to move in?", 15.5, Ui.Ink, bold: true),
-                Ui.T("show a code here, type it in on the phone. or join a code the phone is showing.", 13.5, Ui.Muted),
+                Ui.T("Pair another device", 16.5, Ui.Ink, bold: true),
+                Ui.T("Show a code here and type it on the phone, or enter a code the phone is showing.", 13.5, Ui.Muted),
                 Ui.Gap(10),
-                Ui.Btn("show a pairing code", true, () => Run(() => N.StartPairing())),
-                Ui.Btn("i have a code from my phone", false, PromptJoin)
+                Ui.Row(
+                    Ui.Btn("Show pairing code", true, () => Run(() => N.StartPairing())),
+                    Ui.Btn("I have a code from my phone", false, PromptJoin)
+                )
             )));
         }
 
@@ -220,8 +229,8 @@ public partial class MainWindow : Window
         var joinable = nearby.Where(d => !d.Paired && !string.IsNullOrEmpty(d.PairingSession)).ToList();
         if (peers.Count == 0 || joinable.Count > 0 || nearby.Count > 0)
         {
-            PageHost.Children.Add(Ui.Section("in range"));
-            if (nearby.Count == 0) PageHost.Children.Add(Ui.T("nobody's in range yet. give it a few seconds. same wi-fi helps.", 14, Ui.Muted));
+            PageHost.Children.Add(Ui.Section("Nearby"));
+            if (nearby.Count == 0) PageHost.Children.Add(Ui.Empty("No devices found yet", "Open SWAVO on another device on the same Wi-Fi. Devices announce themselves on UDP 47821 — give it a few seconds."));
             foreach (var d in nearby)
             {
                 var row = new Grid();
@@ -245,7 +254,7 @@ public partial class MainWindow : Window
 
         if (peers.Count > 0)
         {
-            PageHost.Children.Add(Ui.Section("paired"));
+            PageHost.Children.Add(Ui.Section("Paired devices"));
             foreach (var p in peers)
             {
                 var connected = N.IsConnected(p.DeviceId);
@@ -389,8 +398,8 @@ public partial class MainWindow : Window
 
     private void BuildMove()
     {
-        PageHost.Children.Add(Ui.Head("swavo move"));
-        PageHost.Children.Add(Ui.T("what's coming with you? pick what leaves the phone. nothing moves until you say so, and nothing on the phone gets deleted.", 14.5, Ui.Muted));
+        PageHost.Children.Add(Ui.Head("SWAVO MOVE"));
+        PageHost.Children.Add(Ui.Lead("Pick what leaves the phone. Nothing moves until you say so, and nothing on the phone gets deleted."));
         PageHost.Children.Add(Ui.Gap(12));
 
         PageHost.Children.Add(Ui.Card(Ui.V(
@@ -407,7 +416,7 @@ public partial class MainWindow : Window
         var peer = Connected;
         if (peer == null)
         {
-            PageHost.Children.Add(Ui.Card(Ui.V(Ui.T("nobody's connected rn.", 15.5, Ui.Ink, bold: true), Ui.T("open swavo on your phone and connect. the list below fills in from the phone itself.", 13.5, Ui.Muted))));
+            PageHost.Children.Add(Ui.Card(Ui.V(Ui.T("No device connected", 15.5, Ui.Ink, bold: true), Ui.T("Open SWAVO on your phone and connect. The list below fills in from the phone itself.", 13.5, Ui.Muted))));
             AddMoveProgress();
             return;
         }
@@ -528,11 +537,11 @@ public partial class MainWindow : Window
         var peer = Connected;
         if (peer == null)
         {
-            PageHost.Children.Add(Ui.Card(Ui.V(Ui.T("nobody's connected rn.", 15.5, Ui.Ink, bold: true), Ui.T("pair a phone on the home tab, or wait for it to come back. then everything here starts working.", 13.5, Ui.Muted))));
+            PageHost.Children.Add(Ui.Card(Ui.V(Ui.T("No device connected", 15.5, Ui.Ink, bold: true), Ui.T("Pair a phone on the Home tab, or wait for it to come back. Then everything here starts working.", 13.5, Ui.Muted))));
         }
         else
         {
-            PageHost.Children.Add(Ui.T($"sending to {peer.Name}.", 13.5, Ui.Orange, bold: true));
+            PageHost.Children.Add(Ui.T($"Sending to {peer.Name}.", 13.5, Ui.AccentText, bold: true));
             PageHost.Children.Add(Ui.Gap(8));
         }
 
@@ -605,7 +614,7 @@ public partial class MainWindow : Window
 
         PageHost.Children.Add(Ui.Section("history"));
         var list = N.Transfers.OrderByDescending(t => t.CreatedAt).Take(30).ToList();
-        if (list.Count == 0) PageHost.Children.Add(Ui.T("nothing has moved yet. your transfers will show up here.", 14, Ui.Muted));
+        if (list.Count == 0) PageHost.Children.Add(Ui.Empty("Nothing transferred yet", "Send files from Home or Send, or ask your phone for photos in SWAVO MOVE."));
         foreach (var t in list) PageHost.Children.Add(TransferCard(t));
     }
 
@@ -628,7 +637,7 @@ public partial class MainWindow : Window
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var dir = t.Direction == "out" ? $"to {t.PeerName}" : $"from {t.PeerName}";
         head.Children.Add(Ui.Section($"{t.Kind} · {dir}"));
-        var word = Ui.T(StatusWord(t), 12.5, t.Status == TransferStatus.Failed ? Ui.Orange : Ui.Muted, bold: true);
+        var word = Ui.T(StatusWord(t), 12.5, t.Status == TransferStatus.Failed ? Ui.Bad : Ui.Muted, bold: true);
         Grid.SetColumn(word, 1);
         head.Children.Add(word);
         var names = string.Join(", ", t.Items.Take(2).Select(i => i.Name)) + (t.Items.Count > 2 ? $" +{t.Items.Count - 2} more" : "");
@@ -638,7 +647,7 @@ public partial class MainWindow : Window
             body.Children.Add(Ui.Bar(t.TotalBytes == 0 ? 0 : (double)t.TransferredBytes / t.TotalBytes));
             body.Children.Add(Ui.Tiny($"{Ui.Bytes(t.TransferredBytes)} of {Ui.Bytes(t.TotalBytes)}" + (t.FailedCount > 0 ? $" · {t.FailedCount} didn't make it" : "")));
         }
-        if (!string.IsNullOrWhiteSpace(t.Error)) body.Children.Add(Ui.T(t.Error, 12.5, Ui.Orange));
+        if (!string.IsNullOrWhiteSpace(t.Error)) body.Children.Add(Ui.T(t.Error, 12.5, Ui.Bad));
         var canCancel = t.Status == TransferStatus.Active || t.Status == TransferStatus.Queued || t.Status == TransferStatus.Paused;
         var canRetry = t.Status == TransferStatus.Failed || t.Status == TransferStatus.Cancelled || t.Status == TransferStatus.Partial || (t.Status == TransferStatus.Done && t.FailedCount > 0);
         if (canCancel || canRetry)
@@ -725,14 +734,14 @@ public partial class MainWindow : Window
 
     private void BuildGallery()
     {
-        PageHost.Children.Add(Ui.Head("gallery"));
+        PageHost.Children.Add(Ui.Head("Gallery"));
         PageHost.Children.Add(Ui.T("your phone's photos and videos, streamed on demand. nothing is downloaded until you pick it.", 14.5, Ui.Muted));
         PageHost.Children.Add(Ui.Gap(12));
 
         var peer = Connected;
         if (peer == null)
         {
-            PageHost.Children.Add(Ui.Card(Ui.V(Ui.T("nobody's connected rn.", 15.5, Ui.Ink, bold: true), Ui.T("your phone's gallery shows up here as soon as it's connected and you've allowed photos on it.", 13.5, Ui.Muted))));
+            PageHost.Children.Add(Ui.Card(Ui.V(Ui.T("No device connected", 15.5, Ui.Ink, bold: true), Ui.T("Your phone's gallery shows up here as soon as it is connected and you allowed photos on it.", 13.5, Ui.Muted))));
             return;
         }
         if (_galleryPeer != peer.DeviceId) { EnsureGallery(); }
@@ -872,7 +881,7 @@ public partial class MainWindow : Window
 
     private void BuildYou()
     {
-        PageHost.Children.Add(Ui.Head("you"));
+        PageHost.Children.Add(Ui.Head("Settings"));
         if (!_nameDraftInit) { _nameDraft = N.Settings.DeviceName; _nameDraftInit = true; }
 
         var nameEdit = Ui.Input("name this pc", 280);

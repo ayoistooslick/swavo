@@ -23,6 +23,10 @@ public struct SettingsView: View {
 
     public var body: some View {
         Form {
+            Section {
+                PageHeader("Settings", "Name, folders, ports and sharing. Changes apply when you save.")
+                    .padding(.vertical, 4)
+            }
             Section("This device") {
                 TextField("Device name", text: $name)
                 LabeledContent("Device ID") {
@@ -32,6 +36,7 @@ public struct SettingsView: View {
                 LabeledContent("Certificate SHA-256") {
                     Text(app.node.identity.fingerprint).font(.caption2).monospaced().textSelection(.enabled)
                 }
+                LabeledContent("Version") { Text("SWAVO \(VERSION_NAME)") }
             }
             Section("Transfers") {
                 Toggle("Auto-accept incoming files", isOn: $autoAccept)
@@ -57,18 +62,24 @@ public struct SettingsView: View {
                     .font(.caption).foregroundColor(.secondary)
             }
             Section {
-                HStack {
-                    Button("Save") { save() }.buttonStyle(.borderedProminent)
+                HStack(spacing: 10) {
+                    Button("Save") { save() }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Brand.accent)
                     Button("Save and restart node") {
                         save(restart: true)
                     }
+                    .buttonStyle(.bordered)
                     if !note.isEmpty {
                         Text(note).font(.caption).foregroundColor(Brand.ok)
                     }
                 }
+                Text("Saved changes update the running node. Port changes always restart it.")
+                    .font(.caption).foregroundColor(Brand.muted)
             }
         }
         .formStyle(.grouped)
+        .tint(Brand.accent)
         .onAppear { load() }
         .onChange(of: app.rev) { _ in load() }
         .fileImporter(isPresented: $pickDest, allowedContentTypes: [.folder]) { result in

@@ -2,11 +2,13 @@
 ; Build from the repo root:  makensis installer/swavo.nsi
 ; Expects dist/win/Swavo.exe from:
 ;   dotnet publish windows/src/Swavo.App/Swavo.App.csproj -c Release -r win-x64 --self-contained -o dist/win
+; The release workflow optionally Authenticode-signs Swavo.exe and this installer when
+; WINDOWS_SIGNING_PFX_BASE64 / WINDOWS_SIGNING_PFX_PASSWORD are set. See docs/windows-signing.md.
 
 Unicode true
 
 !define APP_NAME "SWAVO"
-!define APP_VERSION "1.1.0"
+!define APP_VERSION "2.0.0"
 !define APP_PUBLISHER "ayoistooslick"
 !define APP_EXE "Swavo.exe"
 !define APP_ID "app.swavo.windows"
@@ -21,13 +23,25 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 Icon "${ROOT}\brand\swavo.ico"
 UninstallIcon "${ROOT}\brand\swavo.ico"
+BrandingText "SWAVO ${APP_VERSION}"
+
+; File metadata shown by Windows, Apps & Features and SmartScreen.
+VIProductVersion "2.0.0.0"
+VIAddVersionKey /LANG=1033 "ProductName" "SWAVO"
+VIAddVersionKey /LANG=1033 "FileDescription" "SWAVO installer - local-first device continuity"
+VIAddVersionKey /LANG=1033 "FileVersion" "2.0.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "2.0.0"
+VIAddVersionKey /LANG=1033 "CompanyName" "ayoistooslick"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "MIT licensed. Copyright 2026 Ayodele Ayokunle David."
 
 !include "MUI2.nsh"
 !define MUI_ICON "${ROOT}\brand\swavo.ico"
 !define MUI_UNICON "${ROOT}\brand\swavo.ico"
 !define MUI_ABORTWARNING
+!define MUI_WELCOMEPAGE_TITLE "Install SWAVO ${APP_VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "SWAVO connects your phone and PC on your own Wi-Fi.\r\n\r\nThis installs per user, so no administrator prompt is needed. It adds Start menu and desktop shortcuts, a Send to phone with SWAVO right-click entry for files and folders, and an entry in Apps & Features.\r\n\r\nNo account. No cloud. Nothing to sign up for."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "start swavo"
+!define MUI_FINISHPAGE_RUN_TEXT "Start SWAVO"
 !define MUI_FINISHPAGE_LINK "SWAVO on GitHub"
 !define MUI_FINISHPAGE_LINK_LOCATION "https://github.com/ayoistooslick/swavo"
 !insertmacro MUI_PAGE_WELCOME
@@ -39,6 +53,7 @@ UninstallIcon "${ROOT}\brand\swavo.ico"
 !insertmacro MUI_LANGUAGE "English"
 
 Section "SWAVO" SEC_MAIN
+  SetShellVarContext current
   SetOutPath "$INSTDIR"
   File "${ROOT}\dist\win\Swavo.exe"
   WriteRegStr HKCU "Software\SWAVO" "InstallDir" "$INSTDIR"
@@ -63,13 +78,16 @@ Section "SWAVO" SEC_MAIN
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "${APP_PUBLISHER}"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${APP_EXE},0"
+  WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
-  WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" 146000
+  WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" 147000
 SectionEnd
 
 Section "Uninstall"
+  SetShellVarContext current
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

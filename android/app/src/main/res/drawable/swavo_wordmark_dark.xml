@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SWAVO wordmark for dark surfaces: paper strokes, orange full stop. Source: brand/swavo-wordmark-dark.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="50dp"
+    android:viewportWidth="640"
+    android:viewportHeight="200">
+    <group android:translateX="30">
+        <path android:pathData="M104,70 C98,56 78,52 62,56 C42,62 38,82 56,92 L82,102 C104,110 106,132 86,144 C70,152 48,148 38,136" android:strokeColor="#F5F0E6" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M126,56 L148,150 L172,76 L196,150 L218,56" android:strokeColor="#F5F0E6" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M250,150 L286,56 L322,150" android:strokeColor="#F5F0E6" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M262,116 L310,116" android:strokeColor="#F5F0E6" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M338,56 L372,150 L406,56" android:strokeColor="#F5F0E6" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M425,103 a47,47 0 1,0 94,0 a47,47 0 1,0 -94,0 Z" android:strokeColor="#F5F0E6" android:strokeWidth="16" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+    <path android:pathData="M562,148 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0 Z" android:fillColor="#FF5A28" />
+</vector>

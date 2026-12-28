@@ -127,7 +127,7 @@ swift build --product SwavoMac             # macOS app
 swift build -c release --product swavo-node
 
 ./Scripts/make_macos_dmg.sh                # from the repo root: apple/Scripts/make_macos_dmg.sh
-# -> dist/SWAVO-1.1.0-macOS-universal.dmg   (ad-hoc signed unless secrets are set)
+# -> dist/SWAVO-2.0.0-macOS-universal.dmg   (ad-hoc signed unless secrets are set)
 
 brew install xcodegen
 xcodegen generate                          # -> SwavoIOS.xcodeproj

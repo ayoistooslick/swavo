@@ -1,15 +1,62 @@
 import SwiftUI
 import SwavoCore
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
-/// SWAVO brand constants shared by the macOS and iOS apps. Colours match the logo in brand/.
+/// SWAVO design tokens shared by the macOS and iOS apps. See docs/design.md.
+/// The palette is warm paper and ink with one orange signal colour; every token adapts
+/// between light and dark appearances.
 public enum Brand {
-    public static let accent = Color(red: 0.16, green: 0.45, blue: 0.98)
-    public static let accentSoft = Color(red: 0.16, green: 0.45, blue: 0.98).opacity(0.14)
-    public static let ok = Color(red: 0.13, green: 0.68, blue: 0.38)
-    public static let warn = Color(red: 0.90, green: 0.57, blue: 0.10)
-    public static let bad = Color(red: 0.86, green: 0.25, blue: 0.24)
-    public static let wordmarkName = "swavo-wordmark-dark"
-    public static let symbolName = "swavo-symbol-dark"
+    #if canImport(UIKit)
+    private static func dyn(_ light: (CGFloat, CGFloat, CGFloat), _ dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(uiColor: UIColor { traits in
+            let c = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
+    #elseif canImport(AppKit)
+    private static func dyn(_ light: (CGFloat, CGFloat, CGFloat), _ dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let darkMode = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let c = darkMode ? dark : light
+            return NSColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
+    #else
+    private static func dyn(_ light: (CGFloat, CGFloat, CGFloat), _ dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(red: light.0, green: light.1, blue: light.2)
+    }
+    #endif
+
+    // Surfaces
+    public static let bg = dyn((0.957, 0.937, 0.902), (0.071, 0.071, 0.071))          // #F4EFE6 / #121212
+    public static let surface = dyn((0.984, 0.973, 0.949), (0.106, 0.102, 0.094))     // #FBF8F2 / #1B1A18
+    public static let raised = dyn((1.0, 1.0, 1.0), (0.145, 0.139, 0.129))            // inputs / elevated
+    public static let line = dyn((0.878, 0.847, 0.784), (0.208, 0.196, 0.176))        // #E0D8C8 / #353228
+
+    // Text
+    public static let text = dyn((0.071, 0.071, 0.071), (0.961, 0.941, 0.902))        // ink / paper
+    public static let muted = dyn((0.42, 0.396, 0.36), (0.678, 0.647, 0.604))         // #6B655C / #ADA59A
+
+    // Signal colours. Accent is for fills and large marks; accentText is for small text.
+    public static let accent = dyn((0.91, 0.28, 0.10), (1.0, 0.42, 0.24))
+    public static let accentText = dyn((0.72, 0.23, 0.07), (1.0, 0.55, 0.38))
+    public static let accentSoft = dyn((0.91, 0.28, 0.10), (1.0, 0.42, 0.24)).opacity(0.12)
+    public static let ok = dyn((0.12, 0.48, 0.30), (0.35, 0.80, 0.55))
+    public static let warn = dyn((0.60, 0.39, 0.0), (0.95, 0.69, 0.28))
+    public static let bad = dyn((0.70, 0.15, 0.12), (0.98, 0.47, 0.42))
+
+    // Geometry
+    public static let radius: CGFloat = 14
+    public static let radiusSmall: CGFloat = 8
+    public static let pagePad: CGFloat = 20
+    public static let cardPad: CGFloat = 18
+
+    public static let wordmarkName = "swavo-wordmark-light"
+    public static let symbolName = "swavo-symbol-light"
 }
 
 /// Formats a byte count the way the other SWAVO clients do.
@@ -40,10 +87,10 @@ public func platformSymbol(_ platform: String) -> String {
 public func transferStatusColor(_ status: String) -> Color {
     switch status {
     case TransferStatus.DONE: return Brand.ok
-    case TransferStatus.ACTIVE, TransferStatus.QUEUED, TransferStatus.PAUSED: return Brand.accent
+    case TransferStatus.ACTIVE, TransferStatus.QUEUED, TransferStatus.PAUSED: return Brand.accentText
     case TransferStatus.FAILED: return Brand.bad
     case TransferStatus.PARTIAL: return Brand.warn
-    default: return Color.secondary
+    default: return Brand.muted
     }
 }
 
