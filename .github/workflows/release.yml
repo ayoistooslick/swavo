@@ -1,14 +1,7 @@
 name: release
 on: workflow_dispatch
-permissions:
-  contents: write
 jobs:
   x:
     runs-on: ubuntu-latest
-    env:
-      WINDOWS_PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-      WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
-      WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_SIGNING_TIMESTAMP_URL }}
-      APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
     steps:
-      - run: echo ok
+      - run: keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
