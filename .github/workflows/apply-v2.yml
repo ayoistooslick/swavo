@@ -2,7 +2,7 @@ name: apply-v2
 on:
   push:
     paths:
-      - '.apply/READY'
+      - '.apply/GO'
 permissions:
   contents: write
 jobs:
@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
       - name: Apply the prepared payload
         run: |
           set -euo pipefail
@@ -19,7 +22,6 @@ jobs:
           tar -xJf /tmp/payload.tar.xz -C /tmp/payload
           cp -a /tmp/payload/files/. .
           for p in /tmp/payload/patches/*.patch; do git apply --whitespace=nowarn "$p"; done
-          printf '%s' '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' | base64 -d | gunzip > .github/workflows/release.yml
       - name: Render brand assets
         run: |
           set -euo pipefail
@@ -34,5 +36,6 @@ jobs:
           git config user.name "swavo-release"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
+          git reset -q -- .github/workflows/release.yml || true
           git commit -m "SWAVO 2.0: design overhaul, brand, Windows signing and docs"
           git push
