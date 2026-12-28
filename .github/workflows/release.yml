@@ -1,14 +1,14 @@
 name: release
-on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        required: true
-        default: 'v2.0.0'
+on: workflow_dispatch
 permissions:
   contents: write
 jobs:
-  placeholder:
+  x:
     runs-on: ubuntu-latest
+    env:
+      WINDOWS_PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+      WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+      WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_SIGNING_TIMESTAMP_URL }}
+      APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
     steps:
-      - run: echo placeholder
+      - run: echo ok
