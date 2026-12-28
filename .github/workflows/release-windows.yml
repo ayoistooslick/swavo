@@ -1,0 +1,13 @@
+name: release-windows
+on: workflow_call
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      WINDOWS_PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+      WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+    steps:
+      - run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'swavo.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX))
+          & $st sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD /tr $ts /td SHA256 dist\win\Swavo.exe
