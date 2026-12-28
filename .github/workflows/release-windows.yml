@@ -3,7 +3,67 @@ on: workflow_call
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      WINDOWS_PFX: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+      WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+      WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_SIGNING_TIMESTAMP_URL }}
     steps:
-      - run: |
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Core tests
+        run: dotnet test windows/tests/Swavo.Core.Tests/Swavo.Core.Tests.csproj -c Release
+      - name: Publish app
+        run: dotnet publish windows/src/Swavo.App/Swavo.App.csproj -c Release -r win-x64 --self-contained -o dist/win
+      - name: Sign app
+        if: env.WINDOWS_PFX != ''
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'swavo.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX))
+          $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
           $st = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\x64" -Recurse -Filter signtool.exe | Sort-Object FullName -Descending | Select-Object -First 1).FullName
           if (-not $st) { throw 'signtool.exe not found' }
+          & $st sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD /tr $ts /td SHA256 dist\win\Swavo.exe
+          $code = $LASTEXITCODE
+          Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          if ($code -ne 0) { exit $code }
+          $sig = Get-AuthenticodeSignature dist\win\Swavo.exe
+          "Swavo.exe signature: $($sig.Status)"
+          if ($sig.Status -ne 'Valid') { throw "Invalid Swavo.exe signature: $($sig.Status)" }
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - name: Build installer
+        run: |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 installer\swavo.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check metadata and sign installer
+        run: |
+          $vi = (Get-Item dist\win\Swavo.exe).VersionInfo
+          "app: $($vi.ProductName) $($vi.FileVersion) $($vi.CompanyName)"
+          if ($vi.ProductName -ne 'SWAVO') { throw "Unexpected ProductName: $($vi.ProductName)" }
+          if ($vi.CompanyName -ne 'ayoistooslick') { throw "Unexpected CompanyName: $($vi.CompanyName)" }
+          $setup = 'dist\SWAVO-Setup-2.0.0.exe'
+          $svg = (Get-Item $setup).VersionInfo
+          "setup: $($svg.ProductName) $($svg.FileVersion) $($svg.CompanyName)"
+          if ($env:WINDOWS_PFX -eq '') {
+            Write-Host 'No Windows signing secret: unsigned build. See docs/windows-signing.md.'
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'swavo.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX))
+          $ts = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }
+          $st = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\x64" -Recurse -Filter signtool.exe | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $st) { throw 'signtool.exe not found' }
+          & $st sign /fd SHA256 /f $pfx /p $env:WINDOWS_PFX_PASSWORD /tr $ts /td SHA256 $setup
+          $code = $LASTEXITCODE
+          Remove-Item $pfx -Force -ErrorAction SilentlyContinue
+          if ($code -ne 0) { exit $code }
+          $sig = Get-AuthenticodeSignature $setup
+          "installer signature: $($sig.Status)"
+          if ($sig.Status -ne 'Valid') { throw "Invalid installer signature: $($sig.Status)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-installer
+          path: dist/SWAVO-Setup-2.0.0.exe
+          if-no-files-found: error

@@ -1,0 +1,51 @@
+name: release-macos
+on: workflow_call
+jobs:
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        working-directory: apple
+        run: swift test
+      - name: Import Developer ID certificate
+        if: ${{ env.APPLE_CERTIFICATE_P12 != '' }}
+        run: |
+          K=build.keychain
+          KP="$(openssl rand -hex 16)"
+          echo "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KP" "$K"
+          security default-keychain -s "$K"
+          security unlock-keychain -p "$KP" "$K"
+          security set-keychain-settings -lut 21600 "$K"
+          security import "$RUNNER_TEMP/cert.p12" -k "$K" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$K" >/dev/null
+          rm -f "$RUNNER_TEMP/cert.p12"
+          ID="$(security find-identity -v -p codesigning "$K" | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+          test -n "$ID" || { echo "No Developer ID identity"; exit 1; }
+          echo "APPLE_SIGNING_IDENTITY=$ID" >> "$GITHUB_ENV"
+      - name: Build universal macOS app and DMG
+        run: apple/Scripts/make_macos_dmg.sh
+        env:
+          SWAVO_VERSION: 2.0.0
+      - name: Inspect DMG
+        run: |
+          shasum -a 256 dist/SWAVO-2.0.0-macOS-universal.dmg
+          hdiutil attach dist/SWAVO-2.0.0-macOS-universal.dmg -nobrowse -readonly -mountpoint /tmp/swavo-dmg
+          test -x "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
+          lipo -archs "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
+          plutil -lint "/tmp/swavo-dmg/SWAVO.app/Contents/Info.plist"
+          codesign --verify --deep --strict "/tmp/swavo-dmg/SWAVO.app"
+          hdiutil detach /tmp/swavo-dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-macos-dmg
+          path: dist/SWAVO-2.0.0-macOS-universal.dmg
+          if-no-files-found: error
