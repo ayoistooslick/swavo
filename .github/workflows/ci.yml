@@ -10,6 +10,7 @@ on:
       - 'CHANGELOG.md'
       - 'docs/**'
       - 'brand/**'
+      - '.apply/**'
   pull_request:
   workflow_dispatch:
 
@@ -73,11 +74,14 @@ jobs:
         run: |
           & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 installer\swavo.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-Item dist\SWAVO-Setup-1.1.0.exe | Select-Object Name, Length
+          Get-Item dist\SWAVO-Setup-2.0.0.exe | Select-Object Name, Length
+          $vi = (Get-Item dist\win\Swavo.exe).VersionInfo
+          "app metadata: ProductName=$($vi.ProductName) FileVersion=$($vi.FileVersion) CompanyName=$($vi.CompanyName)"
+          if ($vi.ProductName -ne 'SWAVO') { throw "Unexpected ProductName: $($vi.ProductName)" }
       - uses: actions/upload-artifact@v4
         with:
           name: swavo-installer
-          path: dist/SWAVO-Setup-1.1.0.exe
+          path: dist/SWAVO-Setup-2.0.0.exe
           if-no-files-found: error
 
   interop:
@@ -159,11 +163,11 @@ jobs:
           apple/Scripts/make_macos_dmg.sh > dmg.log 2>&1 || { echo '=== errors ==='; grep -nE "error:|Error|fatal" dmg.log | head -60; echo '=== tail ==='; tail -40 dmg.log; exit 1; }
           tail -15 dmg.log
         env:
-          SWAVO_VERSION: 1.1.0
+          SWAVO_VERSION: 2.0.0
       - name: Inspect the DMG
         run: |
           ls -la dist
-          hdiutil attach dist/SWAVO-1.1.0-macOS-universal.dmg -nobrowse -readonly -mountpoint /tmp/swavo-dmg
+          hdiutil attach dist/SWAVO-2.0.0-macOS-universal.dmg -nobrowse -readonly -mountpoint /tmp/swavo-dmg
           ls -la /tmp/swavo-dmg
           test -x "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
           lipo -archs "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
@@ -173,7 +177,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: swavo-macos-dmg
-          path: dist/SWAVO-1.1.0-macOS-universal.dmg
+          path: dist/SWAVO-2.0.0-macOS-universal.dmg
           if-no-files-found: error
 
   ios:
