@@ -18,21 +18,33 @@ jobs:
       - name: Name the assets and write SHA256SUMS.txt
         run: |
           cd out
-          mv app-release.apk SWAVO-Android-2.0.0.apk
-          sha256sum SWAVO-Android-2.0.0.apk SWAVO-Setup-2.0.0.exe SWAVO-2.0.0-macOS-universal.dmg > SHA256SUMS.txt
+          ls -la
+          mv app-release.apk SWAVO-Android-2.1.0.apk
+          sha256sum \
+            SWAVO-Android-2.1.0.apk \
+            SWAVO-Setup-2.1.0.exe \
+            SWAVO-2.1.0-macOS-universal.dmg \
+            swavo_2.1.0_amd64.deb \
+            SWAVO-2.1.0-x86_64.AppImage \
+            swavo-2.1.0-1.x86_64.rpm > SHA256SUMS.txt
           cat SHA256SUMS.txt
+          test "$(ls linux-*.png | wc -l)" -eq 15
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
           target_commitish: main
-          name: SWAVO 2.0.0
-          body_path: docs/release-notes-2.0.0.md
+          name: SWAVO 2.1.0
+          body_path: docs/release-notes-2.1.0.md
           draft: false
           prerelease: false
           make_latest: true
           fail_on_unmatched_files: true
           files: |
-            out/SWAVO-Android-2.0.0.apk
-            out/SWAVO-Setup-2.0.0.exe
-            out/SWAVO-2.0.0-macOS-universal.dmg
+            out/SWAVO-Android-2.1.0.apk
+            out/SWAVO-Setup-2.1.0.exe
+            out/SWAVO-2.1.0-macOS-universal.dmg
+            out/swavo_2.1.0_amd64.deb
+            out/SWAVO-2.1.0-x86_64.AppImage
+            out/swavo-2.1.0-1.x86_64.rpm
             out/SHA256SUMS.txt
+            out/linux-*.png
