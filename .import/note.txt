@@ -1,4 +1,0 @@
-feat: SWAVO 2.1.0 — Liquid Interface, Linux app, ChromeOS, notifications, docs
-
-🤖 Generated with Freebuff
-Co-Authored-By: Freebuff <noreply@freebuff.com>
