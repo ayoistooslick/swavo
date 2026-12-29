@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths-ignore:
       - '.import/**'
+      - '.staging/**'
       - '.github/release/**'
       - 'README.md'
       - 'CHANGELOG.md'
@@ -74,14 +75,98 @@ jobs:
         run: |
           & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 installer\swavo.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-Item dist\SWAVO-Setup-2.0.0.exe | Select-Object Name, Length
+          Get-Item dist\SWAVO-Setup-2.1.0.exe | Select-Object Name, Length
           $vi = (Get-Item dist\win\Swavo.exe).VersionInfo
           "app metadata: ProductName=$($vi.ProductName) FileVersion=$($vi.FileVersion) CompanyName=$($vi.CompanyName)"
           if ($vi.ProductName -ne 'SWAVO') { throw "Unexpected ProductName: $($vi.ProductName)" }
+          if ($vi.FileVersion -notlike '2.1.0*') { throw "Unexpected FileVersion: $($vi.FileVersion)" }
       - uses: actions/upload-artifact@v4
         with:
           name: swavo-installer
-          path: dist/SWAVO-Setup-2.0.0.exe
+          path: dist/SWAVO-Setup-2.1.0.exe
+          if-no-files-found: error
+
+  linux:
+    name: linux app + screenshots + packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install build and packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1 libfreetype6 libx11-6 libice6 libsm6 fonts-dejavu-core rpm dpkg-dev desktop-file-utils appstream
+      - name: C# core tests (notification policy + Freedesktop D-Bus mock)
+        run: dotnet test windows/tests/Swavo.Core.Tests/Swavo.Core.Tests.csproj -c Release
+      - name: Build the Linux app
+        run: dotnet build linux/Swavo.Linux/Swavo.Linux.csproj -c Release -r linux-x64
+      - name: Render the Linux screenshots (headless Avalonia/Skia)
+        run: |
+          mkdir -p docs/screenshots
+          dotnet build linux/Swavo.Linux.Screenshots/Swavo.Linux.Screenshots.csproj -c Release
+          dotnet linux/Swavo.Linux.Screenshots/bin/Release/net8.0/linux-x64/swavo-screenshots.dll docs/screenshots
+          ls -la docs/screenshots
+          test "$(ls docs/screenshots/linux-*.png | wc -l)" -eq 15
+      - name: Validate desktop entry and AppStream metadata
+        run: |
+          desktop-file-validate linux/packaging/app.swavo.Swavo.desktop
+          appstreamcli validate --no-net linux/packaging/app.swavo.Swavo.metainfo.xml
+      - name: Build Debian package
+        run: linux/packaging/deb/build_deb.sh amd64
+      - name: Build AppImage
+        run: linux/packaging/appimage/build_appimage.sh x86_64
+      - name: Build RPM
+        run: linux/packaging/rpm/build_rpm.sh
+      - name: List packages
+        run: ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-screenshots
+          path: docs/screenshots/linux-*.png
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-deb
+          path: dist/swavo_2.1.0_amd64.deb
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-appimage
+          path: dist/SWAVO-2.1.0-x86_64.AppImage
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-rpm
+          path: dist/swavo-2.1.0-1.x86_64.rpm
+          if-no-files-found: error
+
+  linux-flatpak:
+    name: linux flatpak bundle (best effort)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flatpak and runtimes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive flathub org.freedesktop.Sdk//23.08 org.freedesktop.Platform//23.08 org.freedesktop.Sdk.Extension.dotnet8//23.08
+      - name: Build the Flatpak app
+        run: flatpak-builder --user --force-clean --repo=repo --default-branch=stable build linux/packaging/flatpak/app.swavo.Swavo.yml
+      - name: Bundle the Flatpak
+        run: |
+          mkdir -p dist
+          flatpak build-bundle repo dist/SWAVO-2.1.0-x86_64.flatpak app.swavo.Swavo
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-flatpak
+          path: dist/SWAVO-2.1.0-x86_64.flatpak
           if-no-files-found: error
 
   interop:
@@ -163,11 +248,11 @@ jobs:
           apple/Scripts/make_macos_dmg.sh > dmg.log 2>&1 || { echo '=== errors ==='; grep -nE "error:|Error|fatal" dmg.log | head -60; echo '=== tail ==='; tail -40 dmg.log; exit 1; }
           tail -15 dmg.log
         env:
-          SWAVO_VERSION: 2.0.0
+          SWAVO_VERSION: 2.1.0
       - name: Inspect the DMG
         run: |
           ls -la dist
-          hdiutil attach dist/SWAVO-2.0.0-macOS-universal.dmg -nobrowse -readonly -mountpoint /tmp/swavo-dmg
+          hdiutil attach dist/SWAVO-2.1.0-macOS-universal.dmg -nobrowse -readonly -mountpoint /tmp/swavo-dmg
           ls -la /tmp/swavo-dmg
           test -x "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
           lipo -archs "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
@@ -177,7 +262,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: swavo-macos-dmg
-          path: dist/SWAVO-2.0.0-macOS-universal.dmg
+          path: dist/SWAVO-2.1.0-macOS-universal.dmg
           if-no-files-found: error
 
   ios:
