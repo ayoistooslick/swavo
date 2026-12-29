@@ -114,34 +114,41 @@ Every list and page defines:
 - Destructive actions are labelled ("Revoke access"), not icon-only, and ask for confirmation where data
   is removed.
 
-## SWAVO 2.1 — Liquid Interface
+## SWAVO native materials — re-engineering
 
-The 2.1 visual layer builds on the existing warm palette without changing brand colours. It follows
-the same principles as Apple's Liquid Glass guidance, applied selectively:
+The previous 2.1 layer used translucent colour fills and gradients. Those are not equivalent to
+Liquid Glass and must not be described as such.
 
-- **Glass is for functional layers only.** Sidebar / navigation bar, dialogs, popovers and the
-  in-app toast sit on a translucent surface with a bright hairline stroke and a soft shadow.
-  Text-heavy pages, lists and forms stay on the regular surface (`surface` / `card`) for contrast.
-- **Ambient gradient behind the glass.** A three-stop gradient (`ambientA → background → ambientB`:
-  warm peach, paper, cool sand; dark variants are warm charcoal and blue-black) gives the glass
-  something to refract. It is decorative only.
-- **Regular vs clear.** Regular translucent surfaces are used behind text; nothing interactive is
-  placed on a clear surface.
-- **Never impersonate the OS.** In-app toasts are SWAVO-drawn cards in the corner. System
-  notifications go only through the real OS notification service (see `notifications.md`).
-- **Respect accessibility.** Text contrast stays WCAG AA in both themes. Reduced motion
-  (`SWAVO_REDUCE_MOTION=1`, Windows animation setting, GNOME animation setting, Android animator
-  scale, SwiftUI `accessibilityReduceMotion`) removes the toast slide/fade. Touch targets stay
-  ≥ 44 pt/pt; body text stays ≥ 12.5 pt.
+### Apple platforms
 
-Tokens (light / dark):
+- Prefer standard SwiftUI navigation, tab bars, toolbars, sheets and popovers. On supported OS releases,
+  standard controls automatically adopt Apple's system Liquid Glass treatment.
+- Custom Liquid Glass is limited to high-value functional controls. The shared
+  `SWAVOGlassSurface` component uses `glassEffect(_:in:)` on iOS 26 / macOS 26 and later,
+  with a regular-material fallback on older supported systems.
+- Use `GlassEffectContainer` when multiple custom glass shapes need to blend or morph together.
+- Keep text-heavy content cards on standard content surfaces. Do not put glass behind every card.
+- Respect Reduce Transparency, Increase Contrast and Reduce Motion settings. Prefer system components
+  because they adapt to these settings automatically.
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| Glass | `#D9FBF8F2` | `#D9272522` | Sidebar, nav bar, cards-on-glass |
-| Glass strong | `#F7FFFDF8` | `#F72E2C28` | Toasts, dialogs, status pills |
-| Glass stroke | `#8CFFFFFF` | `#3DFFFFFF` | 1 px highlight on glass |
-| Ambient A | `#F9E4D2` | `#2A211C` | Gradient start |
-| Ambient B | `#F1E9DE` | `#1A1B22` | Gradient end |
+### Android, Windows and Linux
 
-Radii: content cards 16 px, buttons 10 px, nav items 12 px, sidebar 22 px, toasts 18 px.
+Apple's Liquid Glass API is Apple-platform technology. Do not claim that a tinted translucent
+rectangle on another platform reproduces it.
+
+Each platform needs its own implementation of equivalent interaction quality:
+- Android: genuine backdrop sampling/blur, interactive material response, proper edge-to-edge
+  system-bar integration, and graceful fallback on unsupported hardware/OS versions.
+- Windows: native system backdrop/composition APIs where available.
+- Linux: compositor-backed blur only where the compositor supports it; otherwise use a deliberate
+  opaque/material fallback.
+
+A platform is not considered visually complete merely because it has a translucent fill, border,
+gradient or shadow. Verify the effect over moving, high-contrast content and profile its rendering cost.
+
+### Verification status
+
+The Apple shared component and root navigation have begun adopting native system materials.
+This is source-level implementation only until Apple CI and real-device visual QA pass.
+Android, Windows and Linux still require their own implementation and must not be represented as
+having native Liquid Glass parity.
