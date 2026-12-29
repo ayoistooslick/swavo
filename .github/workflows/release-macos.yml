@@ -14,7 +14,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Core tests
         working-directory: apple
-        run: swift test
+        run: |
+          set -o pipefail
+          swift test > ../swift-test.log 2>&1 || { echo '=== errors ==='; grep -nE 'error:|failed|XCTAssert|Fatal' ../swift-test.log | head -40; exit 1; }
+          grep -E "Executed|Test Suite 'All tests'" ../swift-test.log | tail -4
+      - name: Upload the Swift test log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swift-test-log
+          path: swift-test.log
+          if-no-files-found: ignore
       - name: Import Developer ID certificate
         if: ${{ env.APPLE_CERTIFICATE_P12 != '' }}
         run: |
