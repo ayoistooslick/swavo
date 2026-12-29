@@ -26,7 +26,8 @@ jobs:
             SWAVO-2.1.0-macOS-universal.dmg \
             swavo_2.1.0_amd64.deb \
             SWAVO-2.1.0-x86_64.AppImage \
-            swavo-2.1.0-1.x86_64.rpm > SHA256SUMS.txt
+            swavo-2.1.0-1.x86_64.rpm \
+            SWAVO-2.1.0-x86_64.flatpak > SHA256SUMS.txt
           cat SHA256SUMS.txt
           test "$(ls linux-*.png | wc -l)" -eq 15
       - uses: softprops/action-gh-release@v2
@@ -46,5 +47,6 @@ jobs:
             out/swavo_2.1.0_amd64.deb
             out/SWAVO-2.1.0-x86_64.AppImage
             out/swavo-2.1.0-1.x86_64.rpm
+            out/SWAVO-2.1.0-x86_64.flatpak
             out/SHA256SUMS.txt
             out/linux-*.png
