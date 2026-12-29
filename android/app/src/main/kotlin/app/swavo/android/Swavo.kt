@@ -83,6 +83,7 @@ object Swavo {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_ONGOING, "swavo running", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_ALERTS, "files & screenshots", NotificationManager.IMPORTANCE_DEFAULT))
+        AndroidNotifications.channels(ctx)
     }
 
     fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(

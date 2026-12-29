@@ -17,6 +17,8 @@ import android.provider.MediaStore
 import app.swavo.core.ClipEntry
 import app.swavo.core.ItemStatus
 import app.swavo.core.NodeListener
+import app.swavo.core.NotificationInput
+import app.swavo.core.NotificationKind
 import app.swavo.core.PeerRecord
 import app.swavo.core.ScreenshotNotice
 import app.swavo.core.SwavoNode
@@ -52,11 +54,15 @@ class SwavoService : Service(), NodeListener {
             }
             ACTION_OFFER -> {
                 val id = intent.getStringExtra(EXTRA_ID)
+                val key = intent.getStringExtra(EXTRA_KEY)
                 val accept = intent.getBooleanExtra(EXTRA_ACCEPT, false)
                 if (id != null) {
                     io.execute {
                         node.respondToOffer(id, accept)
-                        main.post { getSystemService(NotificationManager::class.java).cancel(id.hashCode()) }
+                        main.post {
+                            if (key != null) AndroidNotifications.cancel(this, key)
+                            else getSystemService(NotificationManager::class.java).cancel(id.hashCode())
+                        }
                     }
                 }
             }
@@ -95,42 +101,52 @@ class SwavoService : Service(), NodeListener {
     // ---- callbacks from the core (background threads) ----
 
     override fun onOffer(transfer: TransferRecord) {
-        val names = transfer.items.joinToString(", ") { it.name }
-        val label = if (transfer.items.size == 1) names else "${transfer.items.size} files from ${transfer.peerName}"
-        val open = Swavo.openApp(this)
-        val accept = offerIntent(transfer.id, true)
-        val reject = offerIntent(transfer.id, false)
-        main.post {
-            Swavo.alert(this, transfer.id.hashCode(), "coming your way: $label", "${transfer.peerName} wants to send this. tap to accept or decline.") { b ->
-                b.setContentIntent(open)
-                b.addAction(Notification.Action.Builder(null, "take it", accept).build())
-                b.addAction(Notification.Action.Builder(null, "no thanks", reject).build())
-            }
-        }
-    }
-
-    private fun offerIntent(id: String, accept: Boolean): PendingIntent {
-        val i = Intent(this, SwavoService::class.java).setAction(ACTION_OFFER).putExtra(EXTRA_ID, id).putExtra(EXTRA_ACCEPT, accept)
-        return PendingIntent.getService(this, (id + accept).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        // Privacy: only facts (peer name, count, size, kind) reach the policy — never file names.
+        AndroidNotifications.raise(this, NotificationInput(
+            kind = NotificationKind.TRANSFER_STARTED, subjectId = transfer.id, peerName = transfer.peerName,
+            itemCount = transfer.items.size, bytes = transfer.totalBytes, direction = "in", transferKind = transfer.kind,
+        ))
     }
 
     override fun onTransfer(transfer: TransferRecord) {
-        if (transfer.direction != "in") return
-        if (transfer.status == TransferStatus.DONE) {
-            val n = transfer.items.size
-            val what = if (n == 1) transfer.items[0].name else "$n items"
-            val text = if (transfer.kind == "screenshot") "saved to your screenshots" else "saved"
-            main.post { Swavo.alert(this, 20 + transfer.id.hashCode() % 1000, "all yours.", "$what from ${transfer.peerName} — $text") }
-        } else if (transfer.status == TransferStatus.FAILED) {
-            main.post { Swavo.alert(this, 20 + transfer.id.hashCode() % 1000, "that one didn't land", "${transfer.peerName}: ${transfer.error.ifBlank { "transfer failed" }}") }
+        val input = when (transfer.status) {
+            TransferStatus.DONE -> NotificationInput(
+                kind = NotificationKind.TRANSFER_COMPLETED, subjectId = transfer.id, peerName = transfer.peerName,
+                itemCount = transfer.items.size, bytes = transfer.totalBytes, direction = transfer.direction, transferKind = transfer.kind,
+            )
+            TransferStatus.FAILED -> NotificationInput(
+                kind = NotificationKind.TRANSFER_FAILED, subjectId = transfer.id, peerName = transfer.peerName,
+                itemCount = transfer.items.size, bytes = transfer.totalBytes, direction = transfer.direction,
+                transferKind = transfer.kind, errorReason = transfer.error,
+            )
+            TransferStatus.ACTIVE -> NotificationInput(
+                kind = NotificationKind.TRANSFER_PROGRESS, subjectId = transfer.id, peerName = transfer.peerName,
+                itemCount = transfer.items.size, bytes = transfer.totalBytes, direction = transfer.direction,
+                transferKind = transfer.kind,
+                progress = if (transfer.totalBytes > 0) transfer.transferredBytes.toDouble() / transfer.totalBytes else -1.0,
+            )
+            else -> null
         }
+        if (input != null) AndroidNotifications.raise(this, input)
     }
 
     override fun onConnection(peer: PeerRecord, connected: Boolean) {
-        // nothing to announce; the activity reflects state whenever it is visible
+        if (connected) {
+            AndroidNotifications.raise(this, NotificationInput(
+                kind = NotificationKind.DEVICE_CONNECTED, subjectId = peer.deviceId, peerName = peer.name,
+            ))
+        }
     }
 
-    override fun onClipboard(entry: ClipEntry, incoming: Boolean) {}
+    override fun onClipboard(entry: ClipEntry, incoming: Boolean) {
+        if (incoming) {
+            // Only the sender name goes to the notification policy; clipboard text never does.
+            AndroidNotifications.raise(this, NotificationInput(
+                kind = NotificationKind.CLIPBOARD_SYNCED, subjectId = entry.id, peerName = entry.from,
+            ))
+        }
+    }
+
     override fun onScreenshot(peerId: String, notice: ScreenshotNotice) {}
 
     companion object {
@@ -138,6 +154,7 @@ class SwavoService : Service(), NodeListener {
         const val ACTION_REWATCH = "app.swavo.android.REWATCH"
         const val EXTRA_ID = "id"
         const val EXTRA_ACCEPT = "accept"
+        const val EXTRA_KEY = "key"
 
         fun start(ctx: Context) {
             ctx.startForegroundService(Intent(ctx, SwavoService::class.java))

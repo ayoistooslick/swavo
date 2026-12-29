@@ -49,33 +49,21 @@ final class IOSRuntime {
         model.onClipboardIncoming = { [weak self] entry in
             // Writing the iOS clipboard needs no prompt. The read side is always user-initiated
             // because iOS shows a paste prompt for data copied in other apps.
+            _ = entry
             UIPasteboard.general.string = entry.text
-            self?.notifier.post("Clipboard received", "\(entry.from): \(entry.text.prefix(90))")
-        }
-        model.onOfferIncoming = { [weak self] rec in
-            self?.notifier.post("Incoming files", "\(rec.peerName) wants to send \(rec.items.count) item(s). Open SWAVO to accept.")
+            // Notifications are raised by AppModel through NotificationPolicy (no clipboard text).
         }
         model.onTransferFinished = { [weak self] rec in
-            if rec.status == TransferStatus.DONE {
-                self?.notifier.post("Transfer complete", "\(rec.direction == "out" ? "Sent to" : "Received from") \(rec.peerName)")
-            } else if rec.status == TransferStatus.FAILED {
-                self?.notifier.post("Transfer failed", rec.error)
-            }
+            _ = rec
             if let m = self?.model, !m.transfers.contains(where: { $0.status == TransferStatus.ACTIVE || $0.status == TransferStatus.QUEUED }) {
                 DispatchQueue.main.async { self?.endBackgroundTask() }
             }
-        }
-        model.onScreenshotIncoming = { [weak self] _, notice in
-            self?.notifier.post("Screenshot announced", "\(notice.name) is ready to request in Gallery")
-        }
-        model.onPaired = { [weak self] peer in
-            self?.notifier.post("Paired", "SWAVO is now paired with \(peer.name)")
         }
     }
 
     func startIfNeeded(model: AppModel) {
         if !model.running { model.start() }
-        notifier.requestIfNeeded()
+        model.requestNotificationPermission()
         PhotosAccess.request()
     }
 

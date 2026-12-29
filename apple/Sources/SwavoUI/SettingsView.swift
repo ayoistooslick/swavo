@@ -56,6 +56,21 @@ public struct SettingsView: View {
                 Text("Default ports are 47822 (links) and 47821 (discovery). Port changes take effect after the node restarts.")
                     .font(.caption).foregroundColor(.secondary)
             }
+            Section("Notifications") {
+                Toggle("Device connects", isOn: notifBinding(\.devices))
+                Toggle("Pairing requests", isOn: notifBinding(\.pairingRequests))
+                Toggle("Transfer finished or failed", isOn: notifBinding(\.transfers))
+                Toggle("Transfer progress (quiet)", isOn: notifBinding(\.transferProgress))
+                Toggle("Clipboard synced (no text shown)", isOn: notifBinding(\.clipboard))
+                Toggle("Connection errors", isOn: notifBinding(\.errors))
+                Toggle("Show sizes and item counts", isOn: notifBinding(\.showDetails))
+                Toggle("Play a sound", isOn: notifBinding(\.sound))
+                Button("Send a test notification") {
+                    app.showTestNotification()
+                }
+                Text("SWAVO uses the system notification centre. Titles never include clipboard text or file names. Actions such as Take it work from the notification.")
+                    .font(.caption).foregroundColor(Brand.muted)
+            }
             Section("Sharing") {
                 Toggle("Share Google account names (SWAVO MOVE)", isOn: $shareAccounts)
                 Text("Off by default. When on, paired devices can ask this device for the Google account names it is signed in with (Android only).")
@@ -88,6 +103,13 @@ public struct SettingsView: View {
         .fileImporter(isPresented: $pickShot, allowedContentTypes: [.folder]) { result in
             if case let .success(url) = result { shotDir = url.path }
         }
+    }
+
+    private func notifBinding(_ keyPath: ReferenceWritableKeyPath<NotificationPrefs, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { app.notificationPrefs[keyPath: keyPath] },
+            set: { v in app.updateNotificationPrefs { $0[keyPath: keyPath] = v } }
+        )
     }
 
     private func load() {

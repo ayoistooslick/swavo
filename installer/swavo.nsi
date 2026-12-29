@@ -8,7 +8,7 @@
 Unicode true
 
 !define APP_NAME "SWAVO"
-!define APP_VERSION "2.0.0"
+!define APP_VERSION "2.1.0"
 !define APP_PUBLISHER "ayoistooslick"
 !define APP_EXE "Swavo.exe"
 !define APP_ID "app.swavo.windows"
@@ -26,11 +26,11 @@ UninstallIcon "${ROOT}\brand\swavo.ico"
 BrandingText "SWAVO ${APP_VERSION}"
 
 ; File metadata shown by Windows, Apps & Features and SmartScreen.
-VIProductVersion "2.0.0.0"
+VIProductVersion "2.1.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "SWAVO"
 VIAddVersionKey /LANG=1033 "FileDescription" "SWAVO installer - local-first device continuity"
-VIAddVersionKey /LANG=1033 "FileVersion" "2.0.0"
-VIAddVersionKey /LANG=1033 "ProductVersion" "2.0.0"
+VIAddVersionKey /LANG=1033 "FileVersion" "2.1.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "2.1.0"
 VIAddVersionKey /LANG=1033 "CompanyName" "ayoistooslick"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "MIT licensed. Copyright 2026 Ayodele Ayokunle David."
 
@@ -59,11 +59,20 @@ Section "SWAVO" SEC_MAIN
   WriteRegStr HKCU "Software\SWAVO" "InstallDir" "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
-  ; Start menu + desktop shortcuts
+  ; Start menu + desktop shortcuts. The AppUserModelID links the native Windows toasts to SWAVO.
   CreateDirectory "$SMPROGRAMS\SWAVO"
   CreateShortcut "$SMPROGRAMS\SWAVO\SWAVO.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
   CreateShortcut "$SMPROGRAMS\SWAVO\Uninstall SWAVO.lnk" "$INSTDIR\uninstall.exe"
   CreateShortcut "$DESKTOP\SWAVO.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+  WriteRegStr HKCU "Software\Classes\AppUserModelId\SWAVO.Desktop" "DisplayName" "SWAVO"
+  WriteRegStr HKCU "Software\Classes\AppUserModelId\SWAVO.Desktop" "IconUri" "$INSTDIR\${APP_EXE}"
+  WriteRegStr HKCU "Software\Classes\AppUserModelId\SWAVO.Desktop" "IconBackgroundColor" "E8471A"
+
+  ; swavo:// links: pairing links and notification deep links open SWAVO.
+  WriteRegStr HKCU "Software\Classes\swavo" "" "URL:SWAVO link"
+  WriteRegStr HKCU "Software\Classes\swavo" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\swavo\DefaultIcon" "" "$INSTDIR\${APP_EXE},0"
+  WriteRegStr HKCU "Software\Classes\swavo\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
 
   ; Explorer context menu: "Send to phone with SWAVO" for files and folders
   WriteRegStr HKCU "Software\Classes\*\shell\SWAVO" "" "Send to phone with SWAVO"
@@ -95,6 +104,8 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\SWAVO\Uninstall SWAVO.lnk"
   RMDir "$SMPROGRAMS\SWAVO"
   Delete "$DESKTOP\SWAVO.lnk"
+  DeleteRegKey HKCU "Software\Classes\swavo"
+  DeleteRegKey HKCU "Software\Classes\AppUserModelId\SWAVO.Desktop"
   DeleteRegKey HKCU "Software\Classes\*\shell\SWAVO"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\SWAVO"
   DeleteRegKey HKCU "${UNINST_KEY}"

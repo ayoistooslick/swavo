@@ -252,3 +252,91 @@ public struct PairingCodeSheet: View {
         .background(Brand.bg)
     }
 }
+
+/// Manual pairing sheet: paste a swavo://pair? link or type host, port, session and code.
+/// Used when devices cannot discover each other, for example in a container or on another network.
+public struct ManualPairSheet: View {
+    let prefill: String
+    let onPair: (PairingLink) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var linkText = ""
+    @State private var host = ""
+    @State private var port = ""
+    @State private var session = ""
+    @State private var code = ""
+    @State private var error = ""
+    @State private var loaded = false
+
+    public init(prefill: String = "", onPair: @escaping (PairingLink) -> Void) {
+        self.prefill = prefill
+        self.onPair = onPair
+    }
+
+    private func fillFromLink() {
+        guard let link = PairingLink.parse(linkText) else {
+            error = "That pairing link is not valid. It starts with swavo://pair?"
+            return
+        }
+        host = link.host
+        port = String(link.port)
+        session = link.sessionId
+        code = link.code
+        error = ""
+    }
+
+    private func pair() {
+        let raw = linkText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parsed = raw.isEmpty ? nil : PairingLink.parse(raw)
+        guard let target = parsed ?? PairingLink(host: host, port: port, sessionId: session, code: code) else {
+            error = "Host, port, session id and six-digit code are all needed."
+            return
+        }
+        onPair(target)
+        dismiss()
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Pair manually").font(.title3.bold()).foregroundColor(Brand.text)
+            Text("Use this when devices cannot discover each other, for example inside a Linux container on a Chromebook. On the other device choose to show its pairing code, then paste its swavo://pair? link or type the details.")
+                .font(.callout).foregroundColor(Brand.muted)
+            TextField("swavo://pair?… link", text: $linkText)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(.callout, design: .monospaced))
+            Button("Use link") { fillFromLink() }
+                .buttonStyle(.bordered)
+            Divider()
+            TextField("Host or IP address", text: $host).textFieldStyle(.roundedBorder)
+            HStack(spacing: 10) {
+                TextField("Port", text: $port).textFieldStyle(.roundedBorder).frame(width: 110)
+                TextField("Session id", text: $session).textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
+            }
+            TextField("Six-digit code", text: $code)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+                .textFieldStyle(.roundedBorder)
+                .font(.system(.body, design: .monospaced))
+                .frame(maxWidth: 200)
+            if !error.isEmpty {
+                Text(error).font(.caption).foregroundColor(Brand.bad)
+            }
+            HStack(spacing: 10) {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                Button("Pair") { pair() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Brand.accent)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: 480)
+        .background(Brand.bg)
+        .onAppear {
+            if !loaded {
+                loaded = true
+                if !prefill.isEmpty { linkText = prefill; fillFromLink() }
+            }
+        }
+    }
+}

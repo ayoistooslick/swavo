@@ -53,6 +53,8 @@ public partial class MainWindow : Window
     private readonly HashSet<string> _seenPhotos = new();
 
     private string _toast = "";
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private Action? _toastAction;
 
     public MainWindow(AppState state)
     {
@@ -63,6 +65,8 @@ public partial class MainWindow : Window
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
+        _toastTimer.Tick += (_, _) => HideToast();
+        PreviewKeyDown += OnPreviewKey;
         _ready = true;
         Render();
     }
@@ -86,7 +90,6 @@ public partial class MainWindow : Window
     {
         if (!_ready) return;
         StatusText.Text = N.Peers.Count == 0 ? "not paired yet" : Connected != null ? "connected" : "nobody's connected rn.";
-        FootText.Text = string.IsNullOrEmpty(_toast) ? $"SWAVO {Protocol.VersionName} · Windows · No account, no cloud, nothing to sign up for." : _toast;
         PageHost.Children.Clear();
         switch (_tab)
         {
@@ -98,14 +101,130 @@ public partial class MainWindow : Window
         }
     }
 
-    public void Toast(string msg)
+    public void Toast(string msg) => ShowToast("SWAVO", msg);
+
+    /// <summary>Shows the in-app toast card (separate from the native Windows notification).</summary>
+    public void ShowToast(string title, string body, Action? click = null, double seconds = 5)
     {
-        _toast = msg;
         if (!_ready) return;
-        Render();
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
-        t.Tick += (_, _) => { t.Stop(); if (_toast == msg) { _toast = ""; Render(); } };
-        t.Start();
+        _toast = body;
+        _toastAction = click;
+        ToastTitle.Text = title;
+        ToastBody.Text = body;
+        ToastLayer.Visibility = Visibility.Visible;
+        if (Ui.ReducedMotion())
+        {
+            ToastLayer.Opacity = 1;
+            ToastShift.Y = 0;
+        }
+        else
+        {
+            ToastLayer.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
+            ToastShift.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(180)));
+        }
+        _toastTimer.Stop();
+        _toastTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _toastTimer.Start();
+    }
+
+    private void HideToast()
+    {
+        _toastTimer.Stop();
+        ToastLayer.Visibility = Visibility.Collapsed;
+        _toast = "";
+    }
+
+    private void OnToastClick(object sender, MouseButtonEventArgs e)
+    {
+        var a = _toastAction;
+        _toastAction = null;
+        HideToast();
+        a?.Invoke();
+    }
+
+    private void OnManualPairClick(object sender, RoutedEventArgs e) => OpenManualPair();
+
+    private void OnPreviewKey(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control) return;
+        var tab = e.Key switch
+        {
+            Key.D1 or Key.NumPad1 => TabHome,
+            Key.D2 or Key.NumPad2 => TabMove,
+            Key.D3 or Key.NumPad3 => TabSend,
+            Key.D4 or Key.NumPad4 => TabGallery,
+            Key.D5 or Key.NumPad5 => TabYou,
+            _ => null,
+        };
+        if (tab != null) { tab.IsChecked = true; e.Handled = true; }
+        else if (e.Key == Key.P) { OpenManualPair(); e.Handled = true; }
+    }
+
+    /// <summary>Jumps to a page from a notification, deep link or tray menu.</summary>
+    public void OpenSection(string section)
+    {
+        var s = (section ?? "").Trim().ToLowerInvariant();
+        var tab = s switch
+        {
+            "move" => TabMove,
+            "transfers" or "send" or "clipboard" or "pairing" or "offers" => TabSend,
+            "gallery" => TabGallery,
+            "settings" or "you" or "notifications" => TabYou,
+            _ => TabHome,
+        };
+        if (tab.IsChecked == true) OnTabChecked(tab, new RoutedEventArgs());
+        else tab.IsChecked = true;
+    }
+
+    /// <summary>Opens the manual pairing dialog, optionally pre-filled from a swavo://pair? link.</summary>
+    public void OpenManualPair(string? linkText = null)
+    {
+        BringBack();
+        var uri = Ui.Input(linkText ?? "", 420);
+        uri.Margin = new Thickness(0, 0, 0, 4);
+        var host = Ui.Input("", 220);
+        var port = Ui.Input(N.Settings.ListenPort.ToString(), 90);
+        var session = Ui.Input("", 300);
+        var code = Ui.Input("", 120);
+        var dlg = new Window
+        {
+            Title = "Pair manually", Width = 580, SizeToContent = SizeToContent.Height, Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Ui.Paper, ResizeMode = ResizeMode.NoResize, Icon = Icon,
+        };
+        void Fill()
+        {
+            var link = PairingLink.Parse(uri.Text);
+            if (link == null) { Toast("that pairing link isn't valid."); return; }
+            host.Text = link.Host; port.Text = link.Port.ToString(); session.Text = link.SessionId; code.Text = link.Code;
+        }
+        var body = Ui.V(
+            Ui.T("pair manually", 17, Ui.Ink, bold: true),
+            Ui.T("use this when devices can't discover each other, for example inside a Linux container on a Chromebook. on the other device choose \"show pairing code\", then paste its swavo://pair? link or type the details.", 13, Ui.Muted),
+            Ui.Gap(10),
+            Ui.Section("pairing link"), uri,
+            Ui.Row(Ui.Btn("use link", false, Fill)),
+            Ui.Gap(4),
+            Ui.Section("or type the details"),
+            Ui.T("host", 12, Ui.Muted, bold: true), host,
+            Ui.Row(Ui.V(Ui.T("port", 12, Ui.Muted, bold: true), port), Ui.Gap(10), Ui.V(Ui.T("six-digit code", 12, Ui.Muted, bold: true), code)),
+            Ui.T("session id", 12, Ui.Muted, bold: true), session,
+            Ui.Gap(10),
+            Ui.Row(
+                Ui.Btn("pair", true, () =>
+                {
+                    var raw = uri.Text.Trim();
+                    var link = raw.Length > 0 ? PairingLink.Parse(raw) : null;
+                    link ??= PairingLink.Create(host.Text, port.Text, session.Text, code.Text);
+                    if (link == null) { Toast("check the pairing details — host, port, session id and six-digit code are all needed."); return; }
+                    dlg.Close();
+                    Run(() => N.JoinPairing(link.Host, link.Port, link.SessionId, link.Code));
+                }),
+                Ui.Btn("cancel", false, () => dlg.Close())
+            )
+        );
+        body.Margin = new Thickness(22);
+        dlg.Content = body;
+        dlg.ShowDialog();
     }
 
     public void BringBack()
@@ -913,6 +1032,25 @@ public partial class MainWindow : Window
         }));
         if (!N.Settings.AutoAcceptFiles) basics.Children.Add(Ui.Tiny("with this off, swavo asks before anything from your phone is saved."));
         PageHost.Children.Add(Ui.Card(basics));
+
+        var prefs = _s.Notifications.Prefs;
+        var notif = Ui.V(Ui.Section("notifications"), Ui.Tiny("swavo uses the real Windows notification system. titles and bodies never include clipboard text or file names. actions (take it, no thanks) work from the notification."), Ui.Gap(6));
+        void Pref(string label, bool value, Action<NotificationPrefs, bool> set) =>
+            notif.Children.Add(Ui.Check(label, value, v => _s.SaveNotificationPrefs(p => set(p, v))));
+        Pref("device connects", prefs.Devices, (p, v) => p.Devices = v);
+        Pref("pairing requests", prefs.PairingRequests, (p, v) => p.PairingRequests = v);
+        Pref("transfer finished or failed", prefs.Transfers, (p, v) => p.Transfers = v);
+        Pref("transfer progress (quiet)", prefs.TransferProgress, (p, v) => p.TransferProgress = v);
+        Pref("clipboard synced (no text shown)", prefs.Clipboard, (p, v) => p.Clipboard = v);
+        Pref("connection errors", prefs.Errors, (p, v) => p.Errors = v);
+        Pref("show sizes and item counts", prefs.ShowDetails, (p, v) => p.ShowDetails = v);
+        Pref("play a sound", prefs.Sound, (p, v) => p.Sound = v);
+        notif.Children.Add(Ui.Gap(6));
+        notif.Children.Add(Ui.Row(
+            Ui.Btn("send a test notification", false, () => _s.Notifications.ShowTest()),
+            Ui.Btn("clear active notifications", false, () => _s.Notifications.DismissAll())
+        ));
+        PageHost.Children.Add(Ui.Card(notif));
 
         PageHost.Children.Add(Ui.Card(Ui.V(
             Ui.Section("folders"),

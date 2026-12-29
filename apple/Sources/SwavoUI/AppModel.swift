@@ -11,6 +11,13 @@ public struct PairingAnnounceInfo: Identifiable {
     public let sessionId: String
 }
 
+/// A manual pairing request opened from a swavo://pair? link or QR code.
+public struct ManualPairRequest: Identifiable {
+    public let id = UUID()
+    public let uri: String
+    public init(uri: String) { self.uri = uri }
+}
+
 /// A screenshot notice received from a paired peer.
 public struct ScreenshotEvent: Identifiable {
     public let id = UUID()
@@ -38,6 +45,11 @@ public final class AppModel: ObservableObject, NodeListener {
     @Published public private(set) var running = false
     @Published public private(set) var rev = 0
     @Published public var lastError: String?
+    @Published public private(set) var notifications: [SwavoNotification] = []
+    @Published public var notificationPrefs = NotificationPrefs()
+    @Published public var requestedSection: String?
+    @Published public var manualPairRequest: ManualPairRequest?
+    private var notifLast: [String: Int64] = [:]
 
     /// Platform hooks. Set by the macOS / iOS app layer.
     public var onReadClipboard: (() -> String?)?
@@ -52,6 +64,76 @@ public final class AppModel: ObservableObject, NodeListener {
         self.node = node
         node.listener = self
         refreshAll()
+        setupNotifications()
+    }
+
+    // ------------------------------------------------------------------ notifications
+
+    private var notifPrefsURL: URL { node.store.dir.appendingPathComponent("notifications.json") }
+
+    private func setupNotifications() {
+        notificationPrefs = NotificationPrefs.load(from: notifPrefsURL)
+        let bridge = NotificationBridge.shared
+        bridge.prepare()
+        bridge.setPrefs(notificationPrefs)
+        bridge.onOpen = { [weak self] section in
+            self?.requestedSection = section
+        }
+        bridge.onAction = { [weak self] action, key in
+            guard let self = self else { return }
+            if (action == "accept" || action == "decline"), key.hasPrefix("transfer-") {
+                var id = String(key.dropFirst("transfer-".count))
+                if id.hasSuffix("-offer") { id = String(id.dropLast("-offer".count)) }
+                let accept = action == "accept"
+                DispatchQueue.global(qos: .userInitiated).async {
+                    self.node.respondToOffer(id, accept: accept)
+                }
+                NotificationBridge.shared.close(key)
+            }
+        }
+    }
+
+    /// Asks for notification permission (first time) and shows a test notification.
+    public func requestNotificationPermission() {
+        NotificationBridge.shared.requestAuthorizationIfNeeded()
+    }
+
+    public func updateNotificationPrefs(_ change: (NotificationPrefs) -> Void) {
+        let p = notificationPrefs.copy()
+        change(p)
+        notificationPrefs = p
+        p.save(to: notifPrefsURL)
+        NotificationBridge.shared.setPrefs(p)
+    }
+
+    /// Builds and shows one notification through the shared policy. Text is privacy-safe by construction.
+    public func raiseNotification(_ input: NotificationInput) {
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        guard let n = NotificationPolicy.build(input, prefs: notificationPrefs, nowMs: now) else { return }
+        if let last = notifLast[n.key], now - last < max(n.dedupeMs, NotificationPolicy.progressIntervalMs) { return }
+        notifLast[n.key] = now
+        notifications.insert(n, at: 0)
+        if notifications.count > 30 { notifications.removeLast() }
+        NotificationBridge.shared.show(n)
+    }
+
+    public func showTestNotification() {
+        requestNotificationPermission()
+        NotificationBridge.shared.showTest()
+    }
+
+    /// Handles swavo://pair?... and swavo://open/... links. Returns true when the URL was a SWAVO link.
+    public func handleIncomingURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "swavo" else { return false }
+        if url.host?.lowercased() == "pair" {
+            if let link = PairingLink.parse(url.absoluteString) {
+                manualPairRequest = ManualPairRequest(uri: link.uri)
+            }
+        } else if url.host?.lowercased() == "open" {
+            let parts = url.pathComponents.filter { $0 != "/" }
+            requestedSection = parts.first ?? "devices"
+        }
+        return true
     }
 
     private func ui(_ block: @escaping () -> Void) {
@@ -134,15 +216,43 @@ public final class AppModel: ObservableObject, NodeListener {
     }
 
     public func onConnection(_ peer: PeerRecord, _ connected: Bool) {
-        ui { self.refreshConnection() }
+        ui {
+            let was = self.connected.contains(peer.deviceId)
+            self.refreshConnection()
+            if connected && !was {
+                self.raiseNotification(NotificationInput(kind: .deviceConnected, subjectId: peer.deviceId, peerName: peer.name))
+            }
+        }
     }
 
     public func onTransfer(_ transfer: TransferRecord) {
         ui {
             self.transfers = self.node.transferSnapshot()
             self.offers = self.node.pendingOffers()
+            let total = transfer.totalBytes
+            let moved = transfer.transferredBytes
             switch transfer.status {
-            case TransferStatus.DONE, TransferStatus.FAILED, TransferStatus.PARTIAL, TransferStatus.CANCELLED:
+            case TransferStatus.DONE:
+                self.raiseNotification(NotificationInput(
+                    kind: .transferCompleted, subjectId: transfer.id, peerName: transfer.peerName,
+                    itemCount: transfer.items.count, bytes: total, direction: transfer.direction, transferKind: transfer.kind
+                ))
+                self.onTransferFinished?(transfer)
+            case TransferStatus.FAILED:
+                self.raiseNotification(NotificationInput(
+                    kind: .transferFailed, subjectId: transfer.id, peerName: transfer.peerName,
+                    itemCount: transfer.items.count, bytes: total, errorReason: transfer.error,
+                    direction: transfer.direction, transferKind: transfer.kind
+                ))
+                self.onTransferFinished?(transfer)
+            case TransferStatus.ACTIVE:
+                self.raiseNotification(NotificationInput(
+                    kind: .transferProgress, subjectId: transfer.id, peerName: transfer.peerName,
+                    itemCount: transfer.items.count, bytes: total,
+                    progress: total > 0 ? Double(moved) / Double(total) : -1,
+                    direction: transfer.direction, transferKind: transfer.kind
+                ))
+            case TransferStatus.PARTIAL, TransferStatus.CANCELLED:
                 self.onTransferFinished?(transfer)
             default:
                 break
@@ -154,6 +264,10 @@ public final class AppModel: ObservableObject, NodeListener {
         ui {
             self.offers = self.node.pendingOffers()
             self.transfers = self.node.transferSnapshot()
+            self.raiseNotification(NotificationInput(
+                kind: .transferStarted, subjectId: transfer.id, peerName: transfer.peerName,
+                itemCount: transfer.items.count, bytes: transfer.totalBytes, direction: "in", transferKind: transfer.kind
+            ))
             self.onOfferIncoming?(transfer)
         }
     }
@@ -161,7 +275,11 @@ public final class AppModel: ObservableObject, NodeListener {
     public func onClipboard(_ entry: ClipEntry, _ incoming: Bool) {
         ui {
             self.clips = self.node.clipSnapshot()
-            if incoming { self.onClipboardIncoming?(entry) }
+            if incoming {
+                // Privacy: only the sender name goes to the policy; the text never does.
+                self.raiseNotification(NotificationInput(kind: .clipboardSynced, subjectId: entry.id, peerName: entry.from))
+                self.onClipboardIncoming?(entry)
+            }
         }
     }
 
@@ -170,6 +288,11 @@ public final class AppModel: ObservableObject, NodeListener {
             let name = self.peers.first { $0.deviceId == peerId }?.name ?? "device"
             self.screenshots.insert(ScreenshotEvent(peerId: peerId, peerName: name, notice: notice), at: 0)
             if self.screenshots.count > 100 { self.screenshots.removeLast() }
+            // The screenshot file name is not put in the notification.
+            self.raiseNotification(NotificationInput(
+                kind: .transferStarted, subjectId: notice.id, peerName: name,
+                itemCount: 1, bytes: notice.size, direction: "in", transferKind: "screenshot"
+            ))
             self.onScreenshotIncoming?(peerId, notice)
         }
     }

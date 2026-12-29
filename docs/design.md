@@ -113,3 +113,35 @@ Every list and page defines:
 - Colour is never the only signal: statuses always include a word ("Connected", "Failed", "Done").
 - Destructive actions are labelled ("Revoke access"), not icon-only, and ask for confirmation where data
   is removed.
+
+## SWAVO 2.1 — Liquid Interface
+
+The 2.1 visual layer builds on the existing warm palette without changing brand colours. It follows
+the same principles as Apple's Liquid Glass guidance, applied selectively:
+
+- **Glass is for functional layers only.** Sidebar / navigation bar, dialogs, popovers and the
+  in-app toast sit on a translucent surface with a bright hairline stroke and a soft shadow.
+  Text-heavy pages, lists and forms stay on the regular surface (`surface` / `card`) for contrast.
+- **Ambient gradient behind the glass.** A three-stop gradient (`ambientA → background → ambientB`:
+  warm peach, paper, cool sand; dark variants are warm charcoal and blue-black) gives the glass
+  something to refract. It is decorative only.
+- **Regular vs clear.** Regular translucent surfaces are used behind text; nothing interactive is
+  placed on a clear surface.
+- **Never impersonate the OS.** In-app toasts are SWAVO-drawn cards in the corner. System
+  notifications go only through the real OS notification service (see `notifications.md`).
+- **Respect accessibility.** Text contrast stays WCAG AA in both themes. Reduced motion
+  (`SWAVO_REDUCE_MOTION=1`, Windows animation setting, GNOME animation setting, Android animator
+  scale, SwiftUI `accessibilityReduceMotion`) removes the toast slide/fade. Touch targets stay
+  ≥ 44 pt/pt; body text stays ≥ 12.5 pt.
+
+Tokens (light / dark):
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| Glass | `#D9FBF8F2` | `#D9272522` | Sidebar, nav bar, cards-on-glass |
+| Glass strong | `#F7FFFDF8` | `#F72E2C28` | Toasts, dialogs, status pills |
+| Glass stroke | `#8CFFFFFF` | `#3DFFFFFF` | 1 px highlight on glass |
+| Ambient A | `#F9E4D2` | `#2A211C` | Gradient start |
+| Ambient B | `#F1E9DE` | `#1A1B22` | Gradient end |
+
+Radii: content cards 16 px, buttons 10 px, nav items 12 px, sidebar 22 px, toasts 18 px.

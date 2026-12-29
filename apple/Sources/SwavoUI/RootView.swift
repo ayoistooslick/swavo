@@ -34,13 +34,26 @@ public enum AppSection: String, CaseIterable, Identifiable {
         case .settings: return "Name, folders and network"
         }
     }
+
+    /// Maps a notification deep link or swavo://open/... section to a page.
+    public static func forLink(_ link: String) -> AppSection {
+        switch link.lowercased() {
+        case "move": return .move
+        case "transfers", "send", "clipboard", "pairing", "offers": return .transfers
+        case "gallery": return .gallery
+        case "settings", "you", "notifications": return .settings
+        default: return .devices
+        }
+    }
 }
 
-/// Shared root layout. Sidebar on macOS, tabs on iPhone and iPad.
+/// Shared root layout. Floating glass sidebar on macOS, tabs on iPhone and iPad.
 public struct RootView: View {
     @EnvironmentObject var app: AppModel
     #if os(macOS)
     @State private var selection: AppSection? = .devices
+    #else
+    @State private var tab: AppSection = .devices
     #endif
 
     public init() {}
@@ -67,7 +80,24 @@ public struct RootView: View {
             case .settings: SettingsView()
             }
         }
-        .background(Brand.bg.ignoresSafeArea())
+        .background(Brand.ambientGradient.ignoresSafeArea())
+    }
+
+    private func open(_ link: String) {
+        #if os(macOS)
+        selection = AppSection.forLink(link)
+        #else
+        tab = AppSection.forLink(link)
+        #endif
+    }
+
+    @ViewBuilder private var manualPairSheet: some View {
+        if let req = app.manualPairRequest {
+            ManualPairSheet(prefill: req.uri) { link in
+                app.joinPairing(address: link.host, port: link.port, sessionId: link.sessionId, code: link.code)
+                app.manualPairRequest = nil
+            }
+        }
     }
 
     public var body: some View {
@@ -90,7 +120,7 @@ public struct RootView: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
 
-                Divider().overlay(Brand.line)
+                Divider().overlay(Brand.glassStroke.opacity(0.4))
                 HStack(spacing: 8) {
                     Circle()
                         .fill(app.running ? Brand.ok : Brand.muted)
@@ -109,26 +139,49 @@ public struct RootView: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
             }
-            .background(Brand.bg)
+            .background(Brand.ambientGradient)
             .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 260)
         } detail: {
             page(selection ?? .devices)
         }
         .tint(Brand.accent)
         .frame(minWidth: 940, minHeight: 620)
+        .sheet(item: $app.manualPairRequest) { req in
+            ManualPairSheet(prefill: req.uri) { link in
+                app.joinPairing(address: link.host, port: link.port, sessionId: link.sessionId, code: link.code)
+            }
+        }
+        .onChange(of: app.requestedSection) { value in
+            if let v = value {
+                open(v)
+                app.requestedSection = nil
+            }
+        }
         #else
-        TabView {
+        TabView(selection: $tab) {
             ForEach(AppSection.allCases) { s in
                 NavigationStack {
                     page(s)
                         .navigationTitle(s.title)
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbarBackground(Brand.bg, for: .navigationBar)
+                        .toolbarBackground(.visible, for: .navigationBar)
                 }
                 .tabItem { Label(s.title == "SWAVO MOVE" ? "Move" : s.title, systemImage: s.symbol) }
+                .tag(s)
             }
         }
         .tint(Brand.accent)
+        .sheet(item: $app.manualPairRequest) { req in
+            ManualPairSheet(prefill: req.uri) { link in
+                app.joinPairing(address: link.host, port: link.port, sessionId: link.sessionId, code: link.code)
+            }
+        }
+        .onChange(of: app.requestedSection) { value in
+            if let v = value {
+                open(v)
+                app.requestedSection = nil
+            }
+        }
         #endif
     }
 }

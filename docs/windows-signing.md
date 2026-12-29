@@ -6,7 +6,7 @@ for a new download. Nothing in this repository pretends otherwise.
 
 ## What is already in place
 
-- `Swavo.exe` has real metadata: ProductName `SWAVO`, CompanyName `ayoistooslick`, FileVersion `2.0.0.0`,
+- `Swavo.exe` has real metadata: ProductName `SWAVO`, CompanyName `ayoistooslick`, FileVersion `2.1.0.0`,
   product description and the SWAVO icon (`windows/src/Swavo.App/Swavo.App.csproj`).
 - `installer/swavo.nsi` embeds matching installer metadata (`VIProductVersion`, `VIAddVersionKey`), the
   SWAVO icon, a clear welcome page, per-user install, Start menu and desktop shortcuts, the
@@ -34,13 +34,13 @@ for a new download. Nothing in this repository pretends otherwise.
    - Optional repository variable `WINDOWS_SIGNING_TIMESTAMP_URL` — RFC 3161 timestamp server. Defaults to
      `http://timestamp.digicert.com`.
 4. Run the `release` workflow. Check the log lines:
-   - `app metadata: ProductName=SWAVO FileVersion=2.0.0.0 CompanyName=ayoistooslick`
+   - `app metadata: ProductName=SWAVO FileVersion=2.1.0.0 CompanyName=ayoistooslick`
    - `Swavo.exe signature: Valid — CN=...`
    - `installer signature: Valid — CN=...`
-5. Verify the downloaded `SWAVO-Setup-2.0.0.exe` yourself on Windows:
+5. Verify the downloaded `SWAVO-Setup-2.1.0.exe` yourself on Windows:
    ```powershell
-   Get-AuthenticodeSignature .\SWAVO-Setup-2.0.0.exe | Format-List Status, SignerCertificate
-   (Get-Item .\SWAVO-Setup-2.0.0.exe).VersionInfo | Format-List ProductName, FileVersion, CompanyName
+   Get-AuthenticodeSignature .\SWAVO-Setup-2.1.0.exe | Format-List Status, SignerCertificate
+   (Get-Item .\SWAVO-Setup-2.1.0.exe).VersionInfo | Format-List ProductName, FileVersion, CompanyName
    ```
 
 ## Honest limits

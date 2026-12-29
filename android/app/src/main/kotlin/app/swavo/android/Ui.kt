@@ -29,6 +29,17 @@ val ACCENT_TEXT: Int get() = if (darkMode) Color.parseColor("#FF8C69") else Colo
 val OK: Int get() = if (darkMode) Color.parseColor("#59CC8C") else Color.parseColor("#1F7A4D")
 val WARN: Int get() = if (darkMode) Color.parseColor("#F2B047") else Color.parseColor("#9A6400")
 val BAD: Int get() = if (darkMode) Color.parseColor("#FA786B") else Color.parseColor("#B3261E")
+// Liquid Interface tokens: functional layers (header, tab bar) are translucent glass;
+// text-heavy cards stay on the regular surface. See docs/design.md.
+val GLASS: Int get() = if (darkMode) Color.parseColor("#D9272522") else Color.parseColor("#D9FBF8F2")
+val GLASS_STRONG: Int get() = if (darkMode) Color.parseColor("#F72E2C28") else Color.parseColor("#F7FFFDF8")
+val GLASS_STROKE: Int get() = if (darkMode) Color.parseColor("#3DFFFFFF") else Color.parseColor("#8CFFFFFF")
+val AMBIENT_A: Int get() = if (darkMode) Color.parseColor("#2A211C") else Color.parseColor("#F9E4D2")
+val AMBIENT_B: Int get() = if (darkMode) Color.parseColor("#1A1B22") else Color.parseColor("#F1E9DE")
+
+fun Context.ambient(): GradientDrawable = GradientDrawable(
+    GradientDrawable.Orientation.TL_BR, intArrayOf(AMBIENT_A, PAPER, AMBIENT_B),
+)
 
 fun Context.adoptTheme() {
     darkMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -69,7 +80,7 @@ fun Context.lead(text: String): TextView = label(text, 14.5f, MUTED).apply {
 fun Context.btn(text: String, primary: Boolean = false, onClick: () -> Unit): TextView = label(text, 14f, if (primary) PAPER else INK, bold = true).apply {
     gravity = Gravity.CENTER
     setPadding(dp(16), dp(10), dp(16), dp(10))
-    background = pill(if (primary) INK else CARD, 8, if (primary) 0 else HAIR)
+    background = pill(if (primary) INK else CARD, 10, if (primary) 0 else HAIR)
     isClickable = true
     isFocusable = true
     setOnClickListener { onClick() }
@@ -77,8 +88,8 @@ fun Context.btn(text: String, primary: Boolean = false, onClick: () -> Unit): Te
 
 fun Context.card(): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
-    setPadding(dp(18), dp(18), dp(18), dp(18))
-    background = pill(CARD, 14, HAIR)
+    setPadding(dp(20), dp(20), dp(20), dp(20))
+    background = pill(CARD, 16, HAIR)
     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
 }
 

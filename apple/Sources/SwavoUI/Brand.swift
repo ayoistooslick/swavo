@@ -49,8 +49,18 @@ public enum Brand {
     public static let warn = dyn((0.60, 0.39, 0.0), (0.95, 0.69, 0.28))
     public static let bad = dyn((0.70, 0.15, 0.12), (0.98, 0.47, 0.42))
 
+    // Liquid Interface (docs/design.md): glass belongs on functional layers (sidebar, toast,
+    // popovers); content stays on regular surfaces. Ambient colours sit behind the glass.
+    public static let glass = dyn((0.988, 0.984, 0.965), (0.145, 0.137, 0.125))
+    public static let glassStroke = dyn((1.0, 1.0, 1.0), (0.35, 0.33, 0.30))
+    public static let ambientA = dyn((0.976, 0.894, 0.824), (0.165, 0.129, 0.110))
+    public static let ambientB = dyn((0.945, 0.914, 0.871), (0.102, 0.106, 0.133))
+    public static var ambientGradient: LinearGradient {
+        LinearGradient(colors: [ambientA, bg, ambientB], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
     // Geometry
-    public static let radius: CGFloat = 14
+    public static let radius: CGFloat = 16
     public static let radiusSmall: CGFloat = 8
     public static let pagePad: CGFloat = 20
     public static let cardPad: CGFloat = 18

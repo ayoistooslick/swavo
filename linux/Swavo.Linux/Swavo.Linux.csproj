@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>swavo</AssemblyName>
+    <RootNamespace>Swavo.Linux</RootNamespace>
+    <Version>2.1.0</Version>
+    <AssemblyVersion>2.1.0.0</AssemblyVersion>
+    <FileVersion>2.1.0.0</FileVersion>
+    <Product>SWAVO</Product>
+    <Company>ayoistooslick</Company>
+    <Description>SWAVO for Linux - local-first continuity</Description>
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\windows\src\Swavo.Core\Swavo.Core.csproj" />
+    <!-- Brand assets come straight from brand/png so there is one copy in the repository. -->
+    <AvaloniaResource Include="..\..\brand\png\swavo-app-icon.png" Link="Assets\swavo-app-icon.png" />
+    <AvaloniaResource Include="..\..\brand\png\swavo-symbol-dark.png" Link="Assets\swavo-symbol-dark.png" />
+    <AvaloniaResource Include="..\..\brand\png\swavo-symbol-light.png" Link="Assets\swavo-symbol-light.png" />
+    <AvaloniaResource Include="..\..\brand\png\swavo-wordmark-dark.png" Link="Assets\swavo-wordmark-dark.png" />
+    <AvaloniaResource Include="..\..\brand\png\swavo-wordmark-light.png" Link="Assets\swavo-wordmark-light.png" />
+  </ItemGroup>
+</Project>

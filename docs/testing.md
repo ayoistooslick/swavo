@@ -121,3 +121,28 @@ real hardware. Please open an issue with the device and OS version if something 
 11. macOS menu bar extra, notifications, Settings scene, Gatekeeper first launch, ⌘Q, Reveal received folder.
 12. Settings and pairing survive restarts/reboots on all platforms; revoke is permanent on all; uninstall
     behaviour (Windows keeps state, macOS state folder, iOS deletes App Group).
+
+
+## 2.1.0 additions
+
+| Area | Where | What it checks |
+|---|---|---|
+| Notification policy (C#) | `windows/tests/Swavo.Core.Tests/NotificationTests.cs` | build per kind, privacy (no clipboard text/file names), grouping, actions, dedupe, progress keys, prefs, pairing links |
+| Freedesktop D-Bus delivery | `NotificationTests.cs` + `tests/notifications/mock_dbus.py` | real D-Bus auth, Hello, GetCapabilities, Notify with hints/actions, CloseNotification, ActionInvoked |
+| Notification policy (Swift) | `apple/Tests/SwavoCoreTests/NotificationPolicyTests.swift` | same rules on the Swift copy (5 tests) |
+| Notification policy (Kotlin) | `android/core/src/test/.../NotificationPolicyTest.kt` | same rules on the Kotlin copy (9 tests, JVM) |
+| Linux build and render | CI `linux` job | Avalonia app builds, screenshot renderer produces 15 frames, desktop entry and AppStream metadata validate |
+| Linux packages | CI `linux` job | `.deb`, AppImage, `.rpm`, Flatpak bundle build and are uploaded as artifacts |
+| Interop | CI `interop` job | unchanged protocol v1 suite across Kotlin, .NET and Swift |
+
+Local commands (Linux x86_64, .NET 8 SDK):
+
+```bash
+dotnet test windows/tests/Swavo.Core.Tests/Swavo.Core.Tests.csproj -c Release
+dotnet build linux/Swavo.Linux/Swavo.Linux.csproj -c Release -r linux-x64
+dotnet run --project linux/Swavo.Linux.Screenshots/Swavo.Linux.Screenshots.csproj -c Release -r linux-x64 -- docs/screenshots
+linux/packaging/deb/build_deb.sh amd64
+```
+
+Hardware still needed: real notifications on each OS, two-device transfers with the Linux app, a
+Chromebook pass, ARM64 Linux packages, and signing/notarisation checks.

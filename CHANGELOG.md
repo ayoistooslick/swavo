@@ -1,5 +1,42 @@
 # Changelog
 
+## 2.1.0 — 2026-12-28
+
+Liquid Interface Evolution & Universal Platform Expansion. Protocol v1, security, state formats and
+existing features are preserved. Full notes: `docs/release-notes-2.1.0.md`.
+
+### Added
+
+- **Liquid Interface design** on Windows, macOS, iOS/iPadOS, Android and the new Linux app: glass
+  surfaces only on functional layers (sidebar/navigation, dialogs, toasts) over ambient gradients,
+  light/dark tokens, reduced-motion support.
+- **Shared notification system** with C#, Swift and Kotlin policy implementations: privacy-safe
+  text, grouping/threads, offers with Take it / No thanks actions, transfer progress coalescing,
+  dedupe, deep links, per-category preferences and a test notification. Platform delivery:
+  Freedesktop D-Bus (Linux), WinRT toasts with tray fallback (Windows), UNUserNotificationCenter
+  (macOS/iOS/iPadOS), NotificationManager channels (Android/ChromeOS). Docs: `docs/notifications.md`.
+- **SWAVO for Linux** (Avalonia/.NET 8, shared C# core): Devices, Transfers, Gallery, SWAVO MOVE,
+  Clipboard, Settings; Freedesktop notifications; drag-and-drop; manual pairing. Packaging:
+  `.deb`, AppImage, `.rpm`, Flatpak manifest, desktop entry, AppStream metadata, icons. Docs:
+  `docs/linux.md`.
+- **ChromeOS support**: resizeable Android app without required touchscreen, wide-screen layout,
+  `swavo://` intent filter, manual pairing fallback, and Linux/Crostini option. Docs:
+  `docs/chromebook.md`.
+- **Manual pairing links** `swavo://pair?h=…&p=…&s=…&c=…` in C#, Swift and Kotlin; URL schemes for
+  Windows, macOS, iOS and Android.
+- **Tests**: notification policy and D-Bus client tests (C#), Swift policy tests, Kotlin policy
+  tests, and a mock Freedesktop notification server (`tests/notifications/mock_dbus.py`).
+- **Screenshots**: 15 headless Avalonia renders of the Linux app in `docs/screenshots/`.
+- CI Linux job: build, tests, screenshot rendering, package builds; release workflow publishes
+  Linux packages.
+
+### Changed
+
+- Windows installer/App now register the `swavo://` protocol and the `SWAVO.Desktop`
+  AppUserModelID; Windows app targets `net8.0-windows10.0.19041.0`.
+- Android versionCode 4; macOS build 4; all clients report 2.1.0.
+- Apple clipboard notifications no longer include clipboard text (privacy fix).
+
 ## 2.0.0 — 2026-12-28
 
 A complete product design, UX, brand and release-engineering overhaul. Protocol v1, security, state formats

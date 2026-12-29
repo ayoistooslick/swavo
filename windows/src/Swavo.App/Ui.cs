@@ -20,7 +20,19 @@ public static class Ui
     public static SolidColorBrush Ok { get; private set; } = B("#1F7A4D");
     public static SolidColorBrush Warn { get; private set; } = B("#9A6400");
     public static SolidColorBrush Bad { get; private set; } = B("#B3261E");
+    public static SolidColorBrush Glass { get; private set; } = B("#D9FBF8F2");
+    public static SolidColorBrush GlassStrong { get; private set; } = B("#F7FFFDF8");
+    public static SolidColorBrush GlassStroke { get; private set; } = B("#8CFFFFFF");
+    public static SolidColorBrush AmbientA { get; private set; } = B("#F9E4D2");
+    public static SolidColorBrush AmbientB { get; private set; } = B("#F1E9DE");
     public static bool IsDark { get; private set; }
+
+    /// <summary>True when the user asked for less motion (Windows animation setting or SWAVO_REDUCE_MOTION=1).</summary>
+    public static bool ReducedMotion()
+    {
+        if (Environment.GetEnvironmentVariable("SWAVO_REDUCE_MOTION") == "1") return true;
+        try { return !SystemParameters.ClientAreaAnimation; } catch { return false; }
+    }
 
     public static SolidColorBrush B(string hex) => (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
 
@@ -48,18 +60,24 @@ public static class Ui
             Ink = B("#F5F0E6"); Paper = B("#121212"); CardBg = B("#1B1A18"); Raised = B("#25231F");
             Hair = B("#353228"); Muted = B("#ADA59A"); Orange = B("#FF6A3D"); AccentText = B("#FF8C69");
             Ok = B("#59CC8C"); Warn = B("#F2B047"); Bad = B("#FA786B");
+            Glass = B("#D9272522"); GlassStrong = B("#F72E2C28"); GlassStroke = B("#3DFFFFFF");
+            AmbientA = B("#2A211C"); AmbientB = B("#1A1B22");
         }
         else
         {
             Ink = B("#121212"); Paper = B("#F4EFE6"); CardBg = B("#FBF8F2"); Raised = B("#FFFFFF");
             Hair = B("#E0D8C8"); Muted = B("#6B655C"); Orange = B("#E8471A"); AccentText = B("#B83A12");
             Ok = B("#1F7A4D"); Warn = B("#9A6400"); Bad = B("#B3261E");
+            Glass = B("#D9FBF8F2"); GlassStrong = B("#F7FFFDF8"); GlassStroke = B("#8CFFFFFF");
+            AmbientA = B("#F9E4D2"); AmbientB = B("#F1E9DE");
         }
         var res = Application.Current?.Resources;
         if (res == null) return;
         res["Ink"] = Ink; res["Paper"] = Paper; res["CardBg"] = CardBg; res["Raised"] = Raised;
         res["Hair"] = Hair; res["Muted"] = Muted; res["Orange"] = Orange; res["AccentText"] = AccentText;
         res["Ok"] = Ok; res["Warn"] = Warn; res["Bad"] = Bad;
+        res["Glass"] = Glass; res["GlassStrong"] = GlassStrong; res["GlassStroke"] = GlassStroke;
+        res["AmbientA"] = AmbientA; res["AmbientB"] = AmbientB;
     }
 
     public static TextBlock T(string text, double size = 14.5, Brush? brush = null, bool bold = false, bool mono = false) => new()
@@ -104,8 +122,8 @@ public static class Ui
         Background = CardBg,
         BorderBrush = Hair,
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(14),
-        Padding = new Thickness(18),
+        CornerRadius = new CornerRadius(16),
+        Padding = new Thickness(20),
         Margin = new Thickness(0, 0, 0, 12),
     };
 

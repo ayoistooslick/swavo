@@ -16,6 +16,14 @@
         <SolidColorBrush x:Key="Ok" Color="#1F7A4D" />
         <SolidColorBrush x:Key="Warn" Color="#9A6400" />
         <SolidColorBrush x:Key="Bad" Color="#B3261E" />
+        <!-- Liquid Interface tokens: functional layers (sidebar, toast) sit on a glass surface;
+             text-heavy pages stay on regular cards. See docs/design.md. -->
+        <SolidColorBrush x:Key="Glass" Color="#D9FBF8F2" />
+        <SolidColorBrush x:Key="GlassStrong" Color="#F7FFFDF8" />
+        <SolidColorBrush x:Key="GlassStroke" Color="#8CFFFFFF" />
+        <SolidColorBrush x:Key="AmbientA" Color="#F9E4D2" />
+        <SolidColorBrush x:Key="AmbientB" Color="#F1E9DE" />
+        <DropShadowEffect x:Key="GlassShadow" BlurRadius="26" ShadowDepth="6" Direction="270" Opacity="0.14" Color="#000000" />
         <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
         <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
 
@@ -100,7 +108,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="bd" CornerRadius="8" Padding="12,9" Background="Transparent">
+                        <Border x:Name="bd" CornerRadius="12" Padding="12,9" Background="Transparent">
                             <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>

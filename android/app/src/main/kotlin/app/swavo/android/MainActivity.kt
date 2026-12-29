@@ -28,6 +28,9 @@ import app.swavo.core.ItemStatus
 import app.swavo.core.MoveCategory
 import app.swavo.core.NearbyDevice
 import app.swavo.core.NodeListener
+import app.swavo.core.NotificationKind
+import app.swavo.core.NotificationPrefs
+import app.swavo.core.PairingLink
 import app.swavo.core.PairingSession
 import app.swavo.core.PeerRecord
 import app.swavo.core.SwavoNode
@@ -81,12 +84,14 @@ class MainActivity : Activity(), NodeListener {
         SwavoService.start(this)
         askPermissions()
         handleShare(intent)
+        handleDeepLink(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShare(intent)
+        handleDeepLink(intent)
     }
 
     override fun onStart() {
@@ -123,7 +128,7 @@ class MainActivity : Activity(), NodeListener {
     private fun buildRoot(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(PAPER)
+            background = ambient()
             fitsSystemWindows = true
             setPadding(0, dp(10), 0, 0)
         }
@@ -137,13 +142,14 @@ class MainActivity : Activity(), NodeListener {
         statusLabel = label("…", 11.5f, MUTED, bold = true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(5), dp(10), dp(5))
-            background = pill(CARD, 999, HAIR)
+            background = pill(GLASS_STRONG, 999, GLASS_STROKE)
         }
         header.addView(statusLabel)
         root.addView(header)
 
         val tabRow = hrow().apply {
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            background = pill(GLASS, 28, GLASS_STROKE)
         }
         val names = listOf("home" to "Home", "move" to "Move", "send" to "Send", "you" to "You")
         for ((id, text) in names) {
@@ -159,7 +165,9 @@ class MainActivity : Activity(), NodeListener {
             tabRow.addView(t)
         }
         styleTabs("home")
-        root.addView(tabRow)
+        root.addView(tabRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(dp(16), dp(8), dp(16), dp(4))
+        })
 
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0).apply { weight = 1f })
@@ -188,10 +196,18 @@ class MainActivity : Activity(), NodeListener {
             node.peers.any { node.isConnected(it.deviceId) } -> "Connected"
             else -> "Offline"
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(PAPER) }
+        val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(0) }
+        // On tablets and Chromebooks the content sits in a readable centred column.
+        val wide = resources.configuration.screenWidthDp >= 840
+        val side = if (wide) dp(24) else dp(20)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(28))
+            setPadding(side, dp(10), side, dp(28))
+        }
+        if (wide) {
+            col.layoutParams = FrameLayout.LayoutParams(dp(760), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
         }
         when (tab) {
             "home" -> renderHome(col)
@@ -250,6 +266,8 @@ class MainActivity : Activity(), NodeListener {
                 io.execute { runCatching { node.startPairing() } }
             })
         }
+        pairCard.addView(gapV(10))
+        pairCard.addView(btn("Pair manually") { promptManualPair() })
         c.addView(pairCard)
 
         val joinable = nearby.filter { !it.paired && it.pairingSession != null }
@@ -638,6 +656,45 @@ class MainActivity : Activity(), NodeListener {
         google.addView(label("what's legal to automate here is automated; the rest is real google sign-in on the pc. see docs/google-continuity.md. ", 11.5f, MUTED))
         c.addView(google)
 
+        val np = AndroidNotifications.prefs(this)
+        val notif = card()
+        notif.addView(label("notifications", 12.5f, MUTED, bold = true))
+        notif.addView(gapV(6))
+        notif.addView(label("swavo uses Android's real notification system. titles never include clipboard text or file names.", 12.5f, MUTED))
+        notif.addView(gapV(12))
+        fun saveNotif(change: (NotificationPrefs) -> Unit) {
+            val p = AndroidNotifications.prefs(this)
+            change(p)
+            AndroidNotifications.save(this, p)
+            refresh()
+        }
+        notif.addView(toggle("device connects", null, np.devices) { v -> saveNotif { it.devices = v } })
+        notif.addView(gapV(12))
+        notif.addView(toggle("pairing requests", null, np.pairingRequests) { v -> saveNotif { it.pairingRequests = v } })
+        notif.addView(gapV(12))
+        notif.addView(toggle("transfer finished or failed", null, np.transfers) { v -> saveNotif { it.transfers = v } })
+        notif.addView(gapV(12))
+        notif.addView(toggle("transfer progress (quiet)", null, np.transferProgress) { v -> saveNotif { it.transferProgress = v } })
+        notif.addView(gapV(12))
+        notif.addView(toggle("clipboard synced (no text shown)", null, np.clipboard) { v -> saveNotif { it.clipboard = v } })
+        notif.addView(gapV(12))
+        notif.addView(toggle("connection errors", null, np.errors) { v -> saveNotif { it.errors = v } })
+        notif.addView(gapV(12))
+        notif.addView(toggle("show sizes and item counts", null, np.showDetails) { v -> saveNotif { it.showDetails = v } })
+        notif.addView(gapV(12))
+        notif.addView(toggle("play a sound", null, np.sound) { v -> saveNotif { it.sound = v } })
+        notif.addView(gapV(14))
+        notif.addView(btn("send a test notification") {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMS)
+                toast("allow notifications first, then tap again.")
+            } else {
+                AndroidNotifications.showTest(this)
+                toast("sent. check your notification shade.")
+            }
+        })
+        c.addView(notif)
+
         val bg = card()
         bg.addView(label("keep it awake", 12.5f, MUTED, bold = true))
         bg.addView(gapV(6))
@@ -647,6 +704,80 @@ class MainActivity : Activity(), NodeListener {
         c.addView(bg)
 
         c.addView(label("SWAVO $VERSION_NAME · Android · No account, no cloud, nothing to sign up for.", 12.5f, MUTED).apply { setPadding(0, dp(4), 0, 0) })
+    }
+
+    // ------------------------------------------------------------------ deep links and manual pairing
+
+    private fun handleDeepLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (!data.scheme.equals("swavo", ignoreCase = true)) return
+        when (data.host?.lowercase()) {
+            "pair" -> {
+                val link = PairingLink.parse(data.toString())
+                if (link == null) toast("that pairing link isn't valid.") else main.post { promptManualPair(link.toUri()) }
+            }
+            "open" -> {
+                val section = data.pathSegments?.firstOrNull() ?: "devices"
+                select(when (section) {
+                    "move" -> "move"
+                    "transfers", "send", "clipboard", "pairing", "offers" -> "send"
+                    "settings", "you", "notifications" -> "you"
+                    else -> "home"
+                })
+            }
+        }
+    }
+
+    /** Manual pairing for containers and Chromebooks where UDP discovery is blocked. */
+    private fun promptManualPair(prefill: String? = null) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        box.addView(label("use this when devices can't discover each other, for example inside a Linux container on a Chromebook. paste the other device's swavo://pair? link, or type the details.", 13f, MUTED))
+        box.addView(gapV(10))
+        val link = input("swavo://pair?… link", prefill ?: "")
+        val host = input("host or IP address")
+        val port = input("port", node.settings.listenPort.toString(), numeric = true)
+        val session = input("session id", mono = true)
+        val code = input("six-digit code", numeric = true)
+        box.addView(link)
+        box.addView(gapV(8))
+        box.addView(btn("use link") {
+            val l = PairingLink.parse(link.text.toString())
+            if (l == null) toast("that pairing link isn't valid.") else {
+                host.setText(l.host); port.setText(l.port.toString()); session.setText(l.sessionId); code.setText(l.code)
+                toast("details filled in. tap Pair.")
+            }
+        })
+        box.addView(gapV(10))
+        box.addView(label("host", 12f, MUTED, bold = true)); box.addView(host)
+        box.addView(gapV(8))
+        box.addView(label("port", 12f, MUTED, bold = true)); box.addView(port)
+        box.addView(gapV(8))
+        box.addView(label("session id", 12f, MUTED, bold = true)); box.addView(session)
+        box.addView(gapV(8))
+        box.addView(label("six-digit code", 12f, MUTED, bold = true)); box.addView(code)
+        val scroller = ScrollView(this).apply { addView(box) }
+        AlertDialog.Builder(this)
+            .setTitle("Pair manually")
+            .setView(scroller)
+            .setPositiveButton("Pair") { _, _ ->
+                val raw = link.text.toString().trim()
+                val parsed = if (raw.isNotEmpty()) PairingLink.parse(raw) else null
+                val target = parsed ?: PairingLink.create(host.text.toString(), port.text.toString(), session.text.toString(), code.text.toString())
+                if (target == null) {
+                    toast("check the details — host, port, session id and six-digit code are all needed.")
+                } else {
+                    toast("asking ${target.host} to pair…")
+                    io.execute {
+                        val peer = node.joinPairing(target.host, target.port, target.sessionId, target.code)
+                        main.post {
+                            toast(if (peer == null) "that code didn't match." else "paired with ${peer.name}.")
+                            refresh()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun openBatterySettings() {

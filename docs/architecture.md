@@ -168,3 +168,22 @@ the copies bundled in `SwavoUI/Resources`.
   pull on approval, land in a configured folder.
 - Apps build screens from lists of records, so new record kinds show up as new sections without touching
   the connection layer.
+
+
+## SWAVO 2.1 — Linux client and notifications
+
+- **Linux client:** `linux/Swavo.Linux` is an Avalonia 11 desktop app on .NET 8 that references the
+  existing `windows/src/Swavo.Core` project directly. It does not fork the protocol or state format;
+  it embeds the same `SwavoNode`, `StateStore`, pairing and transfer code as the Windows app and adds
+  a Linux UI layer (`MainWindow`, `Controls`, `Theme`, `AppState`). Transport-level operations are
+  identical to Windows; platform differences are limited to paths (`$XDG_CONFIG_HOME/swavo` or
+  `~/.config/swavo`), notifications (Freedesktop D-Bus) and UI.
+- **Notification layer:** `NotificationPolicy` (C#/Swift/Kotlin) is a pure function from facts
+  (`NotificationInput`) and preferences to a display-ready `SwavoNotification` (key, group, title,
+  body, actions, deep link, priority, dedupe window). `NotificationCenter` (C#) adds dedupe, progress
+  coalescing, replacement and history; Android and Apple apply the same dedupe rules in their
+  platform bridge. Each platform has a small sink (`FreedesktopNotificationSink`,
+  `WindowsToastSink`, `NotificationBridge`, `AndroidNotifications`) that only talks to the OS
+  notification service. No feature code builds OS notifications directly.
+- **Deep links:** `swavo://pair?h=…&p=…&s=…&c=…` (manual pairing) and `swavo://open/<section>`
+  (notification taps) are parsed by `PairingLink` and by each app's URL handler.

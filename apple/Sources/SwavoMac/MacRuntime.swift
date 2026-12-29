@@ -38,28 +38,14 @@ final class MacRuntime {
             pb.clearContents()
             pb.setString(entry.text, forType: .string)
             self?.lastChangeCount = pb.changeCount
-            notifier.post("Clipboard received", "\(entry.from): \(entry.text.prefix(90))")
+            // The notification is raised by AppModel through NotificationPolicy (no clipboard text).
         }
-        model.onOfferIncoming = { rec in
-            notifier.post("Incoming files", "\(rec.peerName) wants to send \(rec.items.count) item(s). Open SWAVO to accept.")
-        }
-        model.onTransferFinished = { rec in
-            if rec.status == TransferStatus.DONE {
-                notifier.post("Transfer complete", "\(rec.direction == "out" ? "Sent to" : "Received from") \(rec.peerName)")
-            } else if rec.status == TransferStatus.FAILED {
-                notifier.post("Transfer failed", "\(rec.peerName): \(rec.error)")
-            }
-        }
-        model.onScreenshotIncoming = { _, notice in
-            notifier.post("Screenshot announced", "\(notice.name) is ready to request in Gallery")
-        }
-        model.onPaired = { peer in
-            notifier.post("Paired", "SWAVO is now paired with \(peer.name)")
-        }
+        _ = notifier
     }
 
     func start() {
         guard let model = model, !model.running else { return }
+        model.requestNotificationPermission()
         model.start()
         startClipboardWatch()
         let w = DesktopScreenshotWatcher { [weak model] notice in

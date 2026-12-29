@@ -1,4 +1,4 @@
-# Known limitations (2.0.0)
+# Known limitations (2.1.0)
 
 The honest list. If something here is a deal-breaker for you, say so in an issue — it's a roadmap input, not
 an excuse.
@@ -137,3 +137,23 @@ an excuse.
 - Real application screenshots are not included in the README yet for the same reason.
 - Windows code signing is prepared in CI but no certificate is stored in the repository; the public 2.0.0
   installer remains unsigned until external signing credentials are provided.
+
+
+## 2.1.0 additions
+
+- **Linux desktop is new.** The Avalonia app builds, its core tests and packaging scripts run, and
+  its screenshots are headless Avalonia/Skia renders of the real views with seeded state. It was
+  **not** launched on a physical GNOME/KDE desktop; real D-Bus notification display, tray-less
+  background behaviour, Flatpak/AppImage/RPM outputs and ARM64 packages were not verified locally
+  (CI builds the packages).
+- **ChromeOS is untested.** No Chromebook or ChromeOS emulator was available. Resizeable windows,
+  keyboard/mouse use, notification forwarding and pairing over ChromeOS Wi-Fi are documented
+  capabilities, not verified behaviour. UDP discovery may be blocked; manual pairing is the fallback.
+- **OS notifications were not observed on a physical device.** The policy, actions, privacy rules
+  and D-Bus wire format are covered by unit tests and a mock Freedesktop notification server.
+  Windows toast rendering, Action Center behaviour, UNUserNotificationCenter delivery and Android
+  channel UI need a hardware pass.
+- **QR codes are not generated.** Manual pairing links are text; the docs explain how to paste them.
+- **Linux screenshots are headless renders**, not screenshots of a live desktop session.
+- Windows remains unsigned (SmartScreen warning); macOS DMG is ad-hoc signed unless secrets exist;
+  Android APK uses the debug key for sideloading.

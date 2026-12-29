@@ -56,6 +56,9 @@ struct SwavoMacApp: App {
         WindowGroup("SWAVO", id: "main") {
             RootView()
                 .environmentObject(model)
+                .onOpenURL { url in
+                    _ = model.handleIncomingURL(url)
+                }
         }
         .commands {
             CommandGroup(replacing: .newItem) {}

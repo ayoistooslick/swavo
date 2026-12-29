@@ -1,0 +1,58 @@
+app-id: app.swavo.Swavo
+runtime: org.freedesktop.Platform
+runtime-version: '23.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.dotnet8
+command: swavo
+separate-locales: false
+finish-args:
+  # Local network only: UDP discovery (47821) and mutual-TLS links (47822).
+  - --share=network
+  # Desktop session, notifications and portals.
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.portal.Desktop
+  # Files: the portal file picker grants only what the user chooses. SWAVO also needs its
+  # received folder (Downloads/SWAVO), read-only access to Pictures for Gallery/MOVE, and
+  # read-only access to Documents, Downloads, Music, Videos and Desktop for SWAVO MOVE.
+  # No unrestricted home access is requested.
+  - --filesystem=xdg-download/SWAVO:create
+  - --filesystem=xdg-download:ro
+  - --filesystem=xdg-pictures:ro
+  - --filesystem=xdg-videos:ro
+  - --filesystem=xdg-music:ro
+  - --filesystem=xdg-documents:ro
+  - --filesystem=xdg-desktop:ro
+modules:
+  - name: swavo
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/dotnet8/bin
+      env:
+        DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+        DOTNET_NOLOGO: '1'
+        DOTNET_CLI_HOME: /run/build/swavo/.dotnet
+        NUGET_PACKAGES: /run/build/swavo/.nuget/packages
+    build-commands:
+      - dotnet publish linux/Swavo.Linux/Swavo.Linux.csproj -c Release -r linux-x64 --self-contained true -o /app/lib/swavo
+      - install -d /app/bin
+      - ln -s /app/lib/swavo/swavo /app/bin/swavo
+      - install -Dm644 linux/packaging/app.swavo.Swavo.desktop /app/share/applications/app.swavo.Swavo.desktop
+      - install -Dm644 linux/packaging/app.swavo.Swavo.metainfo.xml /app/share/metainfo/app.swavo.Swavo.metainfo.xml
+      - install -Dm644 linux/packaging/app.swavo.Swavo.svg /app/share/icons/hicolor/scalable/apps/app.swavo.Swavo.svg
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - android/app/build
+          - android/core/build
+          - android/cli/build
+          - apple/.build
+          - linux/Swavo.Linux/bin
+          - linux/Swavo.Linux/obj
+          - dist
+          - docs/screenshots

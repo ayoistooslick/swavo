@@ -11,7 +11,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 APPLE="$ROOT/apple"
-VERSION="${SWAVO_VERSION:-2.0.0}"
+VERSION="${SWAVO_VERSION:-2.1.0}"
 OUT="${SWAVO_DIST:-$ROOT/dist}"
 APP="$OUT/SWAVO.app"
 DMG="$OUT/SWAVO-${VERSION}-macOS-universal.dmg"

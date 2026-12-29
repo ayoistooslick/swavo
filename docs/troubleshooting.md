@@ -74,7 +74,7 @@ out when the link returns.
 |---|---|---|
 | APK will not install | Android < 8.0, or "install unknown apps" blocked for the browser/Files app | Allow installs from that source; check Android version. |
 | Play Protect warns about the APK | Signed with the Android debug key | Expected for a GitHub sideload build; tap Install anyway. |
-| Windows installer did not add the right-click entry | Only registered for files (`*`) and folders, per user | Re-run `SWAVO-Setup-2.0.0.exe`. |
+| Windows installer did not add the right-click entry | Only registered for files (`*`) and folders, per user | Re-run `SWAVO-Setup-2.1.0.exe`. |
 | Upgrading keeps old pairings | By design — state is preserved across versions | Nothing to fix. To start clean, remove the state folder (`%LOCALAPPDATA%\SWAVO`, `~/Library/Application Support/SWAVO`, or clear app storage on Android/iOS). |
 
 Still stuck? Open an issue with the platform, OS version, what the Transfers/Devices screens show, and — if

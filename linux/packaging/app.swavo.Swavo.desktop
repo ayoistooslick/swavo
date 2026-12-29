@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=SWAVO
+GenericName=Device continuity
+Comment=Send files, share clipboard and bring your things over — on your own Wi-Fi
+Exec=swavo %u
+TryExec=swavo
+Icon=app.swavo.Swavo
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=swavo;phone;files;clipboard;transfer;lan;
+StartupNotify=true
+StartupWMClass=SWAVO
+MimeType=x-scheme-handler/swavo;
+X-GNOME-UsesNotifications=true

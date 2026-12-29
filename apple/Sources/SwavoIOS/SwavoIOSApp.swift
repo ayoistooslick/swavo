@@ -51,6 +51,7 @@ struct SwavoIOSApp: App {
                     IOSRuntime.shared.startIfNeeded(model: model)
                 }
                 .onOpenURL { url in
+                    if model.handleIncomingURL(url) { return }
                     IOSRuntime.shared.handleOpen(url, model: model)
                 }
                 .onChange(of: scenePhase) { phase in

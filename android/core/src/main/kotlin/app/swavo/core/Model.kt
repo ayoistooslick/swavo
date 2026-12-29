@@ -10,7 +10,7 @@ const val LISTEN_PORT = 47822
 const val CHUNK_SIZE = 128 * 1024
 const val MAX_FRAME = 16 * 1024 * 1024
 const val DISCOVERY_MAGIC = "swavo-discovery"
-const val VERSION_NAME = "2.0.0"
+const val VERSION_NAME = "2.1.0"
 
 /** Message types on the SWAVO link protocol. Never reuse a number. */
 object Msg {

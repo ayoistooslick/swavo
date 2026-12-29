@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.swavo.Swavo</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>SWAVO</name>
+  <summary>Your phone, your PC and your Mac — together on your own Wi-Fi</summary>
+  <description>
+    <p>SWAVO is local-first continuity for Linux, Android, Windows, macOS, iPhone and iPad. Pair two devices once with a six-digit code, then send files both ways, share clipboard text, browse photos, grab screenshots and bring your things to a new device with SWAVO MOVE.</p>
+    <p>No account. No server. No cloud. All traffic stays on your local network: UDP discovery on 47821 and mutual-TLS links on 47822, with pinned certificates and keys derived from an ephemeral ECDH exchange.</p>
+    <p>SWAVO 2.1 adds a Liquid Interface design, a full notification experience through the Freedesktop notification service, manual pairing links for containers, and AppImage, Debian, RPM and Flatpak packages.</p>
+  </description>
+  <launchable type="desktop-id">app.swavo.Swavo.desktop</launchable>
+  <url type="homepage">https://github.com/ayoistooslick/swavo</url>
+  <url type="bugtracker">https://github.com/ayoistooslick/swavo/issues</url>
+  <developer id="app.swavo">
+    <name>ayoistooslick</name>
+  </developer>
+  <provides>
+    <binary>swavo</binary>
+    <mediatype>x-scheme-handler/swavo</mediatype>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.1.0" date="2026-12-28">
+      <description>
+        <p>Liquid Interface design, notification centre with Freedesktop D-Bus delivery, manual pairing links, Chromebook guidance and new Linux packages.</p>
+      </description>
+    </release>
+    <release version="2.0.0" date="2026-12-26">
+      <description>
+        <p>Product design, brand and release-engineering overhaul across all platforms.</p>
+      </description>
+    </release>
+  </releases>
+</component>

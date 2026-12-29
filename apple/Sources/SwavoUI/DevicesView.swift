@@ -12,6 +12,7 @@ public struct DevicesView: View {
     @State private var showImporter = false
     @State private var importerPeer: PeerRecord?
     @State private var peerToRevoke: PeerRecord?
+    @State private var showManualPair = false
 
     public init() {}
 
@@ -32,6 +33,16 @@ public struct DevicesView: View {
                         app.pairingMessage = nil
                     }
                 }
+                HStack(spacing: 10) {
+                    Button {
+                        showManualPair = true
+                    } label: {
+                        Label("Pair manually", systemImage: "link")
+                    }
+                    .buttonStyle(.bordered)
+                    Text("Use a swavo://pair? link when devices cannot discover each other, for example in a container or on a Chromebook.")
+                        .font(.caption).foregroundColor(Brand.muted)
+                }
 
                 thisDevice
                 nearbySection
@@ -43,6 +54,11 @@ public struct DevicesView: View {
         .sheet(item: $pairingTarget) { info in
             PairingCodeSheet(info: info) { code in
                 app.joinPairing(address: info.address, port: info.port, sessionId: info.sessionId, code: code)
+            }
+        }
+        .sheet(isPresented: $showManualPair) {
+            ManualPairSheet { link in
+                app.joinPairing(address: link.host, port: link.port, sessionId: link.sessionId, code: link.code)
             }
         }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
