@@ -34,11 +34,11 @@ jobs:
       - name: Build universal macOS app and DMG
         run: apple/Scripts/make_macos_dmg.sh
         env:
-          SWAVO_VERSION: 2.0.0
+          SWAVO_VERSION: 2.1.0
       - name: Inspect DMG
         run: |
-          shasum -a 256 dist/SWAVO-2.0.0-macOS-universal.dmg
-          hdiutil attach dist/SWAVO-2.0.0-macOS-universal.dmg -nobrowse -readonly -mountpoint /tmp/swavo-dmg
+          shasum -a 256 dist/SWAVO-2.1.0-macOS-universal.dmg
+          hdiutil attach dist/SWAVO-2.1.0-macOS-universal.dmg -nobrowse -readonly -mountpoint /tmp/swavo-dmg
           test -x "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
           lipo -archs "/tmp/swavo-dmg/SWAVO.app/Contents/MacOS/SwavoMac"
           plutil -lint "/tmp/swavo-dmg/SWAVO.app/Contents/Info.plist"
@@ -47,5 +47,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: swavo-macos-dmg
-          path: dist/SWAVO-2.0.0-macOS-universal.dmg
+          path: dist/SWAVO-2.1.0-macOS-universal.dmg
           if-no-files-found: error
