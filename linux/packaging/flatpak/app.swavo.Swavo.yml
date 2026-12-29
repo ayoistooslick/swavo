@@ -31,6 +31,11 @@ modules:
     buildsystem: simple
     build-options:
       append-path: /usr/lib/sdk/dotnet8/bin
+      append-ld-library-path: /usr/lib/sdk/dotnet8/lib
+      # NuGet restore needs to reach nuget.org while building. This works with plain
+      # `flatpak-builder`; do not add --sandbox when you build this manifest.
+      build-args:
+        - --share=network
       env:
         DOTNET_CLI_TELEMETRY_OPTOUT: '1'
         DOTNET_NOLOGO: '1'
