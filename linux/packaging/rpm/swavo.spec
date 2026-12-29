@@ -1,3 +1,8 @@
+# The app is a published .NET bundle with no system libraries to analyze.
+# Skip debuginfo extraction (rpm 6 on Ubuntu 26.04 calls find-debuginfo, which needs eu-strip).
+%global debug_package %{nil}
+%global _enable_debug_packages 0
+
 Name:           swavo
 Version:        2.1.0
 Release:        1%{?dist}
