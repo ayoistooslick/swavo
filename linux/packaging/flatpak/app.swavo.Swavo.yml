@@ -45,7 +45,7 @@ modules:
       - install -Dm644 linux/packaging/app.swavo.Swavo.svg /app/share/icons/hicolor/scalable/apps/app.swavo.Swavo.svg
     sources:
       - type: dir
-        path: ../..
+        path: ../../..
         skip:
           - .git
           - android/app/build
