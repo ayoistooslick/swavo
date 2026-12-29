@@ -34,8 +34,6 @@ public enum AppSection: String, CaseIterable, Identifiable {
         case .settings: return "Name, folders and network"
         }
     }
-
-    /// Maps a notification deep link or swavo://open/... section to a page.
     public static func forLink(_ link: String) -> AppSection {
         switch link.lowercased() {
         case "move": return .move
@@ -47,7 +45,6 @@ public enum AppSection: String, CaseIterable, Identifiable {
     }
 }
 
-/// Shared root layout. Floating glass sidebar on macOS, tabs on iPhone and iPad.
 public struct RootView: View {
     @EnvironmentObject var app: AppModel
     #if os(macOS)
@@ -55,7 +52,6 @@ public struct RootView: View {
     #else
     @State private var tab: AppSection = .devices
     #endif
-
     public init() {}
 
     @ViewBuilder private var errorStrip: some View {
@@ -65,13 +61,14 @@ public struct RootView: View {
             }
             .padding(.horizontal, Brand.pagePad)
             .padding(.top, 10)
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 
-    @ViewBuilder private func page(_ s: AppSection) -> some View {
+    @ViewBuilder private func page(_ section: AppSection) -> some View {
         VStack(spacing: 0) {
             errorStrip
-            switch s {
+            switch section {
             case .devices: DevicesView()
             case .transfers: TransfersView()
             case .gallery: GalleryView()
@@ -80,7 +77,7 @@ public struct RootView: View {
             case .settings: SettingsView()
             }
         }
-        .background(Brand.ambientGradient.ignoresSafeArea())
+        .background(Brand.bg.ignoresSafeArea())
     }
 
     private func open(_ link: String) {
@@ -91,96 +88,67 @@ public struct RootView: View {
         #endif
     }
 
-    @ViewBuilder private var manualPairSheet: some View {
-        if let req = app.manualPairRequest {
-            ManualPairSheet(prefill: req.uri) { link in
-                app.joinPairing(address: link.host, port: link.port, sessionId: link.sessionId, code: link.code)
-                app.manualPairRequest = nil
-            }
-        }
-    }
-
     public var body: some View {
         #if os(macOS)
         NavigationSplitView {
             VStack(spacing: 0) {
-                HStack(alignment: .center) {
-                    BrandWordmark()
-                    Spacer()
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 18)
-                .padding(.bottom, 12)
-
-                List(AppSection.allCases, selection: $selection) { s in
-                    Label(s.title, systemImage: s.symbol)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .tag(s)
+                HStack { BrandWordmark(); Spacer() }
+                    .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 12)
+                List(AppSection.allCases, selection: $selection) { section in
+                    Label(section.title, systemImage: section.symbol)
+                        .font(.system(size: 13.5, weight: .medium)).tag(section)
                 }
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
-
-                Divider().overlay(Brand.glassStroke.opacity(0.4))
+                Divider()
                 HStack(spacing: 8) {
-                    Circle()
-                        .fill(app.running ? Brand.ok : Brand.muted)
-                        .frame(width: 7, height: 7)
+                    Circle().fill(app.running ? Brand.ok : Brand.muted).frame(width: 7, height: 7)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(app.node.identity.name)
-                            .font(.caption.weight(.semibold))
-                            .foregroundColor(Brand.text)
-                            .lineLimit(1)
+                        Text(app.node.identity.name).font(.caption.weight(.semibold))
+                            .foregroundColor(Brand.text).lineLimit(1)
                         Text(app.connected.isEmpty ? "No device connected" : "\(app.connected.count) connected")
-                            .font(.caption2)
-                            .foregroundColor(Brand.muted)
+                            .font(.caption2).foregroundColor(Brand.muted)
                     }
                     Spacer()
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 18).padding(.vertical, 12)
             }
-            .background(Brand.ambientGradient)
+            .background(.regularMaterial)
             .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 260)
         } detail: {
             page(selection ?? .devices)
         }
         .tint(Brand.accent)
         .frame(minWidth: 940, minHeight: 620)
-        .sheet(item: $app.manualPairRequest) { req in
-            ManualPairSheet(prefill: req.uri) { link in
+        .sheet(item: $app.manualPairRequest) { request in
+            ManualPairSheet(prefill: request.uri) { link in
                 app.joinPairing(address: link.host, port: link.port, sessionId: link.sessionId, code: link.code)
             }
         }
         .onChange(of: app.requestedSection) { value in
-            if let v = value {
-                open(v)
-                app.requestedSection = nil
-            }
+            if let value { open(value); app.requestedSection = nil }
         }
         #else
         TabView(selection: $tab) {
-            ForEach(AppSection.allCases) { s in
+            ForEach(AppSection.allCases) { section in
                 NavigationStack {
-                    page(s)
-                        .navigationTitle(s.title)
+                    page(section)
+                        .navigationTitle(section.title)
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbarBackground(.visible, for: .navigationBar)
+                        .toolbarBackground(.automatic, for: .navigationBar)
                 }
-                .tabItem { Label(s.title == "SWAVO MOVE" ? "Move" : s.title, systemImage: s.symbol) }
-                .tag(s)
+                .tabItem { Label(section.title == "SWAVO MOVE" ? "Move" : section.title, systemImage: section.symbol) }
+                .tag(section)
             }
         }
         .tint(Brand.accent)
-        .sheet(item: $app.manualPairRequest) { req in
-            ManualPairSheet(prefill: req.uri) { link in
+        .sheet(item: $app.manualPairRequest) { request in
+            ManualPairSheet(prefill: request.uri) { link in
                 app.joinPairing(address: link.host, port: link.port, sessionId: link.sessionId, code: link.code)
             }
         }
         .onChange(of: app.requestedSection) { value in
-            if let v = value {
-                open(v)
-                app.requestedSection = nil
-            }
+            if let value { open(value); app.requestedSection = nil }
         }
         #endif
     }
