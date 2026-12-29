@@ -1,0 +1,51 @@
+name: release-linux
+on: workflow_call
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install build and packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1 libfreetype6 libx11-6 libice6 libsm6 fonts-dejavu-core rpm dpkg-dev desktop-file-utils appstream
+      - name: C# core tests
+        run: dotnet test windows/tests/Swavo.Core.Tests/Swavo.Core.Tests.csproj -c Release
+      - name: Render Linux screenshots
+        run: |
+          mkdir -p docs/screenshots
+          dotnet build linux/Swavo.Linux.Screenshots/Swavo.Linux.Screenshots.csproj -c Release
+          dotnet linux/Swavo.Linux.Screenshots/bin/Release/net8.0/linux-x64/swavo-screenshots.dll docs/screenshots
+          test "$(ls docs/screenshots/linux-*.png | wc -l)" -eq 15
+      - name: Build Debian package
+        run: linux/packaging/deb/build_deb.sh amd64
+      - name: Build AppImage
+        run: linux/packaging/appimage/build_appimage.sh x86_64
+      - name: Build RPM
+        run: linux/packaging/rpm/build_rpm.sh
+      - name: List outputs
+        run: ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-deb
+          path: dist/swavo_2.1.0_amd64.deb
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-appimage
+          path: dist/SWAVO-2.1.0-x86_64.AppImage
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-rpm
+          path: dist/swavo-2.1.0-1.x86_64.rpm
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-screenshots
+          path: docs/screenshots/linux-*.png
+          if-no-files-found: error
