@@ -1,1 +1,4 @@
-Ignore SIGPIPE in Swift node (fixes crash when a peer drops a link), lock peer snapshot on link auth, fix SwavoUI Brand import; harden interop harness
+feat: SWAVO 2.1.0 — Liquid Interface, Linux app, ChromeOS, notifications, docs
+
+🤖 Generated with Freebuff
+Co-Authored-By: Freebuff <noreply@freebuff.com>
