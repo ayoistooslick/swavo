@@ -4,7 +4,7 @@ on:
     inputs:
       tag:
         required: true
-        default: 'v2.0.0'
+        default: 'v2.1.0'
   push:
     branches: [main]
     paths:
@@ -20,8 +20,10 @@ jobs:
   macos:
     uses: ./.github/workflows/release-macos.yml
     secrets: inherit
+  linux:
+    uses: ./.github/workflows/release-linux.yml
   publish:
-    needs: [android, windows, macos]
+    needs: [android, windows, macos, linux]
     uses: ./.github/workflows/release-publish.yml
     with:
-      tag: ${{ inputs.tag || 'v2.0.0' }}
+      tag: ${{ inputs.tag || 'v2.1.0' }}
