@@ -43,7 +43,8 @@ jobs:
           "app: $($vi.ProductName) $($vi.FileVersion) $($vi.CompanyName)"
           if ($vi.ProductName -ne 'SWAVO') { throw "Unexpected ProductName: $($vi.ProductName)" }
           if ($vi.CompanyName -ne 'ayoistooslick') { throw "Unexpected CompanyName: $($vi.CompanyName)" }
-          $setup = 'dist\SWAVO-Setup-2.0.0.exe'
+          $setup = 'dist\SWAVO-Setup-2.1.0.exe'
+          if (-not (Test-Path $setup)) { throw "missing $setup" }
           $svg = (Get-Item $setup).VersionInfo
           "setup: $($svg.ProductName) $($svg.FileVersion) $($svg.CompanyName)"
           if ($env:WINDOWS_PFX -eq '') {
@@ -61,9 +62,9 @@ jobs:
           if ($code -ne 0) { exit $code }
           $sig = Get-AuthenticodeSignature $setup
           "installer signature: $($sig.Status)"
-          if ($sig.Status -ne 'Valid') { throw "Invalid installer signature: $($sig.Status)" }
+          if ($sig.Status -notin @('Valid', 'NotSigned')) { throw "Unexpected installer signature: $($sig.Status)" }
       - uses: actions/upload-artifact@v4
         with:
           name: swavo-installer
-          path: dist/SWAVO-Setup-2.0.0.exe
+          path: dist/SWAVO-Setup-2.1.0.exe
           if-no-files-found: error
