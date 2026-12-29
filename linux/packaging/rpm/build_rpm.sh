@@ -18,6 +18,10 @@ tar --exclude=.git --exclude='*/bin' --exclude='*/obj' --exclude='.rpm-work' --e
     --exclude='dist' -cf - . | tar -xf - -C "$STAGE"
 dotnet publish "$ROOT/linux/Swavo.Linux/Swavo.Linux.csproj" -c Release -r linux-x64 --self-contained true -o "$STAGE/publish"
 tar -C "$STAGE/.." -czf "$TOP/SOURCES/swavo-$VERSION.tar.gz" "swavo-$VERSION"
-rpmbuild --define "_topdir $TOP" --define "dist %{nil}" -bb "$ROOT/linux/packaging/rpm/swavo.spec" >/dev/null
+RPMBUILD_LOG="$ROOT/.rpm-work/rpmbuild.log"
+if ! rpmbuild --define "_topdir $TOP" --define "dist %{nil}" -bb "$ROOT/linux/packaging/rpm/swavo.spec" > "$RPMBUILD_LOG" 2>&1; then
+    tail -40 "$RPMBUILD_LOG"
+    exit 1
+fi
 cp "$TOP"/RPMS/x86_64/swavo-*.rpm "$OUT/"
 echo "built $(ls "$OUT"/swavo-*.rpm | tail -1)"
