@@ -1,6 +1,6 @@
 # SWAVO 2.1.0 — Liquid Interface Evolution & Universal Platform Expansion
 
-Released 2026-12-28. Protocol v1, pairing keys, state formats and security are unchanged; 2.0 and
+Released 2026-12-29. Protocol v1, pairing keys, state formats and security are unchanged; 2.0 and
 1.x devices stay compatible.
 
 ## Highlights
@@ -17,7 +17,7 @@ Released 2026-12-28. Protocol v1, pairing keys, state formats and security are u
 - **SWAVO for Linux**: a new Avalonia desktop app built on the shared C# core, with Devices,
   Transfers, Gallery, SWAVO MOVE, Clipboard and Settings pages, native Freedesktop notifications over
   D-Bus, tray-free desktop integration, drag-and-drop and manual pairing. Packages: `.deb`, `.rpm`,
-  AppImage and Flatpak manifest. See [linux.md](linux.md).
+  AppImage and Flatpak bundle. See [linux.md](linux.md).
 - **ChromeOS**: the Android app now declares resizeable windows, keyboard/mouse support without a
   required touchscreen, and space for desktop-sized layouts; the Linux app can be installed in the
   Linux container. Manual pairing with `swavo://pair?` links works where UDP discovery is blocked.
@@ -44,16 +44,18 @@ Released 2026-12-28. Protocol v1, pairing keys, state formats and security are u
 | Linux x86_64 | `swavo_2.1.0_amd64.deb`, `SWAVO-2.1.0-x86_64.AppImage`, `swavo-2.1.0-1.x86_64.rpm`, `SWAVO-2.1.0-x86_64.flatpak` |
 | iPhone / iPad | Build with Xcode or TestFlight — see [apple.md](apple.md) |
 
-`SHA256SUMS.txt` covers every release asset.
+`SHA256SUMS.txt` covers every package and installer. The 15 Linux screenshots (`linux-*.png`) are
+separate release assets, not part of `SHA256SUMS.txt`.
 
 ## Verification and limits
 
-Passing in this release: C# core tests (27, including notification policy and a real D-Bus
-exchange against a mock Freedesktop notification server), Swift core tests (including 5
-notification policy tests), Kotlin core tests (including 9 notification policy tests), release APK
-build, WPF app build with WinRT toast support, Linux Avalonia app build, headless screenshot
-rendering, and the `.deb` build. Linux AppImage/RPM/Flatpak, the Windows installer, macOS DMG, and
-the iOS simulator build run in CI.
+Checked in CI on 2026-12-29 (all jobs passed): C# core tests (27, including notification policy and
+a real D-Bus exchange against a mock Freedesktop notification server), Kotlin core tests and
+debug-key signed release APK, kotlin/dotnet/swift interop suite, WPF app and NSIS installer with
+verified metadata, Linux Avalonia app build, 15 headless screenshot renders, desktop entry and
+AppStream validation, `.deb`/AppImage/RPM/Flatpak builds, Swift core tests (including 5 notification
+policy tests), SwiftUI SwavoMac app and universal DMG, and the iOS simulator app with its share
+extension.
 
 Not verified: real OS notification display on physical devices, real two-device transfers involving
 a Linux desktop or Chromebook, Chromebook window management, ARM64 Linux packages, and code signing.
