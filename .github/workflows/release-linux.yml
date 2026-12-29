@@ -49,3 +49,30 @@ jobs:
           name: swavo-linux-screenshots
           path: docs/screenshots/linux-*.png
           if-no-files-found: error
+
+  flatpak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flatpak and runtimes
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder > /dev/null
+          flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive -y flathub org.freedesktop.Sdk//23.08 org.freedesktop.Platform//23.08 org.freedesktop.Sdk.Extension.dotnet8//23.08 > /dev/null 2>&1
+      - name: Build the Flatpak app
+        run: |
+          set -o pipefail
+          flatpak-builder --user --force-clean --repo=repo build linux/packaging/flatpak/app.swavo.Swavo.yml > flatpak-build.log 2>&1 || { echo '=== flatpak-builder output (last 60 lines) ==='; tail -60 flatpak-build.log; exit 1; }
+          tail -5 flatpak-build.log
+      - name: Bundle the Flatpak
+        run: |
+          mkdir -p dist
+          flatpak build-bundle repo dist/SWAVO-2.1.0-x86_64.flatpak app.swavo.Swavo
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swavo-linux-flatpak
+          path: dist/SWAVO-2.1.0-x86_64.flatpak
+          if-no-files-found: error
